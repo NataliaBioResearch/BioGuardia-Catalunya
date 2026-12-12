@@ -5,8 +5,8 @@ import requests
 import pandas as pd
 from datetime import datetime
 
-BASE_GBIF = "https://gbif.org" + "/v1"
-BASE_INAT = "https://inaturalist.org" + "/v1"
+BASE_GBIF = "https://api.gbif.org" + "/v1"
+BASE_INAT = "https://api.inaturalist.org" + "/v1"
 
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
@@ -30,7 +30,7 @@ def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
     return cataleg
 
 def obtenir_meteo_horaria(lat, lon):
-    url = "https://open-meteo.com"
+    url = "https://open-meteo.com" + "/v1/forecast"
     params = {
         "latitude": lat, "longitude": lon,
         "hourly": "temperature_2m,relative_humidity_2m,precipitation",
