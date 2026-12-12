@@ -76,3 +76,37 @@ def obtenir_fenologia(nom_cientific, lat, lon, mes_actual=None):
         return f"⚠️ ANOMALIA MIGRATÒRIA ({pct}%)" if pct < 2.0 else f"✅ Època habitual ({pct}%)"
     except Exception:
         return "⚪ Sense dades fenològiques"
+
+def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
+    params = {
+        "lat": lat,
+        "lng": lon,
+        "radius": radi_km,
+        "per_page": max_obs,
+        "order_by": "observed_on"
+    }
+    punts = [{
+        "lat": float(lat),
+        "lon": float(lon),
+        "etiqueta": "📍 Estació Geolocalitzada",
+        "color": "#FF4B4B",
+        "mida": 120
+    }]
+    try:
+        res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=10).json()
+        for item in res.get("results", []):
+            coords = item.get("geojson", {}).get("coordinates")
+            if coords and len(coords) == 2:
+                taxon = item.get("taxon") or {}
+                nom = taxon.get("preferred_common_name") or taxon.get("name") or "Espècie no identificada"
+                punts.append({
+                    "lat": float(coords[1]),
+                    "lon": float(coords[0]),
+                    "etiqueta": f"🌿 {nom}",
+                    "color": "#2E8B57",
+                    "mida": 45
+                })
+    except Exception:
+        pass
+    return pd.DataFrame(punts)
+
