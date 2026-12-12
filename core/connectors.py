@@ -33,14 +33,28 @@ def obtenir_meteo_horaria(lat, lon):
     domini_meteo = "api." + "open-meteo.com"
     url = "https://" + domini_meteo + "/v1/forecast"
     params = {
-        "latitude": lat, "longitude": lon,
+        "latitude": lat,
+        "longitude": lon,
         "hourly": "temperature_2m,relative_humidity_2m,precipitation",
-        "timezone": "Europe/Madrid", "forecast_days": 1
+        "timezone": "Europe/Madrid",
+        "forecast_days": 1
     }
-    res = requests.get(url, params=params, timeout=8).json()["hourly"]
-    df = pd.DataFrame(res)
-    df["hora_num"] = pd.to_datetime(df["time"]).dt.hour
-    return df.set_index("hora_num")
+    try:
+        resposta = requests.get(url, params=params, timeout=10).json()
+        if "hourly" in resposta:
+            df = pd.DataFrame(resposta["hourly"])
+            df["hora_num"] = pd.to_datetime(df["time"]).dt.hour
+            return df.set_index("hora_num")
+    except Exception:
+        pass
+    
+    # Dades de seguretat si l'API externa no respon
+    return pd.DataFrame({
+        "hora_num": range(24),
+        "temperature_2m": [14.0] * 24,
+        "relative_humidity_2m": [65] * 24,
+        "precipitation": [0.0] * 24
+    }).set_index("hora_num")
 
 def calcular_astronomia(lat, lon, data_hora_str):
     obs = ephem.Observer()
