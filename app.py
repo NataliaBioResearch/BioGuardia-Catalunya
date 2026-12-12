@@ -5,6 +5,7 @@ import streamlit as st
 from datetime import datetime
 from streamlit_geolocation import streamlit_geolocation
 from core.connectors import (
+    extreure_data_hora_clip,
     identificar_especie_ia,
     connectar_google_sheets,
     carregar_dades_globals,
@@ -88,9 +89,9 @@ with st.sidebar:
         st.caption("💾 Base de dades: **CSV Local** (configura Google Sheets als Secrets per persistència al núvol)")
 
 st.title("🌿 BioGuardia Catalunya: Xarxa Intel·ligent de Biodiversitat")
-st.write("Detecció automàtica d'espècies per IA multimodal (imatge, àudio i vídeo), geolocalització GPS i anàlisi ecològica.")
+st.write("Detecció automàtica d'espècies per IA multimodal (càmeres de fototrampeig, àudio i vídeo), geolocalització GPS i anàlisi ecològica.")
 
-tab1, tab2 = st.tabs(["🤖 1. Captura IA i Mapa en Viu", "📊 2. Base de Dades i Creuaments"])
+tab1, tab2 = st.tabs(["🤖 1. Càmera / Captura IA i Mapa", "📊 2. Base de Dades i Creuaments"])
 
 with tab1:
     st.subheader(f"🗺️ Mapa interactiu: {nom_estacio}")
@@ -118,59 +119,68 @@ with tab1:
     st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist (passa el cursor per veure l'espècie)")
 
     st.divider()
-    st.subheader("🎙️📷🎬 Identificació Automàtica d'Espècies (IA)")
-    st.write("Puja una fotografia, una gravació d'àudio o un vídeo curt. El sistema identificarà l'espècie i creuarà les metadades automàticament.")
+    st.subheader("📹🎙️ Processador de Clips de Càmera (Fototrampeig / Vigilància)")
+    st.write("Arrossega de cop els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges gravats per la càmera. El sistema extraurà la data/hora del nom del fitxer i identificarà cada espècie.")
 
-    arxiu_captura = st.file_uploader(
-        "Selecciona o arrossega un arxiu de camp",
-        type=["jpg", "jpeg", "png", "webp", "wav", "mp3", "ogg", "mp4", "mov"]
+    clips_camera = st.file_uploader(
+        "Selecciona un o diversos clips de la càmera",
+        type=["mp4", "mov", "avi", "wav", "mp3", "ogg", "jpg", "jpeg", "png", "webp"],
+        accept_multiple_files=True
     )
 
-    if arxiu_captura is not None:
-        col_prev, col_accio = st.columns([1, 1])
-        with col_prev:
-            if arxiu_captura.type.startswith("image"):
-                st.image(arxiu_captura, use_container_width=True)
-                sensor_detectat = "Imatge (IA)"
-            elif arxiu_captura.type.startswith("audio"):
-                st.audio(arxiu_captura)
-                sensor_detectat = "Ecosó / Àudio (IA)"
-            else:
-                st.video(arxiu_captura)
-                sensor_detectat = "Vídeo (IA)"
+    if clips_camera:
+        st.info(f"📁 S'han carregat **{len(clips_camera)} clips** llestos per analitzar.")
+        if st.button("🚀 Analitzar tots els clips amb IA", type="primary"):
+            barra = st.progress(0)
+            resultats_lot = []
 
-        with col_accio:
-            ara = datetime.now()
-            data_cap = st.date_input("Data de captura", value=ara.date())
-            hora_cap = st.time_input("Hora de captura", value=ara.time())
-
-            if st.button("✨ Analitzar amb IA i Registrar Espècie", type="primary"):
-                with st.spinner("Identificant l'espècie amb IA i consultant dades ambientals..."):
+            for idx, clip in enumerate(clips_camera):
+                with st.spinner(f"Analitzant clip {idx + 1}/{len(clips_camera)}: `{clip.name}`..."):
                     try:
-                        resultat_ia = identificar_especie_ia(arxiu_captura.getvalue(), arxiu_captura.type)
-                        nom_c = resultat_ia.get("nom_comu", "Desconeguda")
-                        nom_s = resultat_ia.get("nom_cientific", "Desconeguda")
-                        conf = resultat_ia.get("confianca", "Mitjana")
-                        notes_ia = resultat_ia.get("notes", "")
+                        data_clip, hora_clip = extreure_data_hora_clip(clip.name)
+                        if clip.type.startswith("video"):
+                            sensor_clip = "Vídeo Càmera (IA)"
+                        elif clip.type.startswith("audio"):
+                            sensor_clip = "Ecosó / Àudio (IA)"
+                        else:
+                            sensor_clip = "Fototrampeig (IA)"
 
-                        df_nou = enriquir_i_desar(
+                        res_ia = identificar_especie_ia(clip.getvalue(), clip.type)
+                        fila = enriquir_i_desar(
                             nom_estacio, lat, lon,
-                            data_cap.strftime("%Y-%m-%d"),
-                            hora_cap.strftime("%H:%M"),
-                            sensor_detectat, nom_c, nom_s, conf, notes_ia, radi_mapa
+                            data_clip, hora_clip, sensor_clip,
+                            res_ia.get("nom_comu", "Desconeguda"),
+                            res_ia.get("nom_cientific", "Desconeguda"),
+                            res_ia.get("confianca", "Mitjana"),
+                            f"[{clip.name}] {res_ia.get('notes', '')}",
+                            radi_mapa
                         )
-                        st.success(f"🎯 Identificat: **{nom_c}** (*{nom_s}*) — Confiança: **{conf}**")
-                        st.info(f"💡 {notes_ia}")
-                        st.dataframe(df_nou, use_container_width=True)
+                        resultats_lot.append(fila)
                     except Exception as e:
-                        st.error(f"Error en l'anàlisi: {e}")
+                        st.warning(f"No s'ha pogut processar `{clip.name}`: {e}")
+
+                barra.progress((idx + 1) / len(clips_camera))
+
+            if resultats_lot:
+                df_lot = pd.concat(resultats_lot, ignore_index=True)
+                st.success(f"✅ Processats {len(df_lot)} clips correctament!")
+                st.dataframe(df_lot, use_container_width=True)
+
+    with st.expander("📂 Importar històric des d'un arxiu CSV (o carregar dades de mostra)"):
+        arxiu_csv = st.file_uploader("Puja un fitxer CSV amb les columnes del registre", type=["csv"])
+        if arxiu_csv is not None:
+            df_csv = pd.read_csv(arxiu_csv)
+            st.dataframe(df_csv.head(), use_container_width=True)
+            if st.button("💾 Incorporar CSV al Registre Global"):
+                desar_dades_globals(df_csv, RUTA_LOCAL, COLUMNES)
+                st.success(f"✅ S'han incorporat {len(df_csv)} registres al sistema!")
 
 with tab2:
     st.subheader("Registre Global i Creuaments Ecològics")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES)
 
     if df_g.empty:
-        st.info("Encara no hi ha registres. Puja una imatge, àudio o vídeo a la Pestanya 1 per començar.")
+        st.info("Encara no hi ha registres. Puja clips de càmera o un CSV a la Pestanya 1 per començar.")
     else:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total registres", len(df_g))
@@ -197,3 +207,4 @@ with tab2:
             file_name=f"bioguardia_global_{datetime.now().strftime('%Y%m%d')}.csv",
             mime="text/csv"
         )
+
