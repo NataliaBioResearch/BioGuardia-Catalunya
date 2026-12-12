@@ -7,6 +7,7 @@ from core.connectors import (
     obtenir_meteo_horaria,
     calcular_astronomia,
     obtenir_fenologia,
+    obtenir_observacions_mapa,
     ESPECIES_INVASORES_CAT
 )
 
@@ -22,6 +23,7 @@ with st.sidebar:
     nom_estacio = st.text_input("Nom de l'indret", value="EIN_Puig_Cadiretes")
     lat = st.number_input("Latitud", value=41.7580, format="%.4f")
     lon = st.number_input("Longitud", value=2.9280, format="%.4f")
+    radi_mapa = st.slider("Radi d'exploració al mapa (km)", min_value=1, max_value=25, value=5)
 
 st.title("🌿 BioGuardia Catalunya: Xarxa Intel·ligent de Biodiversitat")
 st.write("Sistema multimodal d'anàlisi ecològica, ecosons, fenologia migratòria i detecció d'espècies invasores.")
@@ -29,13 +31,17 @@ st.write("Sistema multimodal d'anàlisi ecològica, ecosons, fenologia migratòr
 tab1, tab2 = st.tabs(["🌍 1. Explorador i Simulació Geolocalitzada", "☁️ 2. Registre Global Consultable"])
 
 with tab1:
+    st.subheader(f"🗺️ Mapa interactiu: {nom_estacio}")
+    df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa)
+    st.map(df_mapa, latitude="lat", longitude="lon", color="color", size="mida", use_container_width=True)
+    st.caption("🔴 Estació seleccionada | 🟢 Observacions geolocalitzades recents (iNaturalist)")
+
     if st.button("🚀 Executar Descobriment i Anàlisi Pilot a la Zona", type="primary"):
         with st.spinner("Consultant bases de dades de Catalunya, astronomia i meteorologia..."):
-            cataleg = descobrir_biodiversitat_local(lat, lon)
+            cataleg = descobrir_biodiversitat_local(lat, lon, radi_km=radi_mapa)
             df_meteo = obtenir_meteo_horaria(lat, lon)
             avui = datetime.now().strftime("%Y-%m-%d")
             
-            # Registre pilot cronològic d'exemple
             pilot = [
                 {"hora": "02:03", "sensor": "Imatge (IR)", "nom": "Geneta", "cien": "Genetta genetta"},
                 {"hora": "03:42", "sensor": "Ecosó (Àudio)", "nom": "Xot eurasiàtic", "cien": "Otus scops"},
@@ -67,7 +73,6 @@ with tab1:
             st.success("✅ Anàlisi completada!")
             st.dataframe(df_res, use_container_width=True)
             
-            # Guardar al registre global
             df_global = pd.read_csv(RUTA_GLOBAL)
             df_global = pd.concat([df_global, df_res]).drop_duplicates(subset=["estacio", "data", "hora", "especie"])
             df_global.to_csv(RUTA_GLOBAL, index=False)
@@ -78,5 +83,7 @@ with tab2:
     if df_g.empty:
         st.info("Encara no hi ha registres. Executa la simulació a la Pestanya 1.")
     else:
+        st.map(df_g[["lat", "lon"]].drop_duplicates(), use_container_width=True)
         st.dataframe(df_g, use_container_width=True)
         st.bar_chart(df_g["especie"].value_counts())
+
