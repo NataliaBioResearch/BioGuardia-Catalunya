@@ -1,9 +1,15 @@
 import os
+import json
 import math
 import ephem
+import gspread
 import requests
 import pandas as pd
+import streamlit as st
 from datetime import datetime
+from google import genai
+from google.genai import types
+from google.oauth2.service_account import Credentials
 
 BASE_GBIF = "https://" + "api." + "gbif.org/v1"
 BASE_INAT = "https://" + "api." + "inaturalist.org/v1"
@@ -17,17 +23,80 @@ ESPECIES_INVASORES_CAT = {
     "Procyon lotor": "Ós rentador (Invasora - Alerta)"
 }
 
+def identificar_especie_ia(bytes_arxiu, mime_type):
+    api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("Falta configurar GEMINI_API_KEY als Secrets de Streamlit.")
+
+    client = genai.Client(api_key=api_key)
+    prompt = (
+        "Ets un biòleg expert en fauna i flora de Catalunya. Analitza aquesta imatge, àudio o vídeo "
+        "i identifica l'espècie biològica principal que hi apareix o s'hi escolta. "
+        "Respon EXCLUSIVAMENT amb un objecte JSON vàlid amb aquestes claus exactes: "
+        '{"nom_comu": "Nom en català", "nom_cientific": "Gènere espècie", "confianca": "Alta/Mitjana/Baixa", "notes": "Breu justificació"}'
+    )
+
+    resposta = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=[
+            types.Part.from_bytes(data=bytes_arxiu, mime_type=mime_type),
+            prompt
+        ],
+        config=types.GenerateContentConfig(response_mime_type="application/json")
+    )
+    return json.loads(resposta.text)
+
+def connectar_google_sheets():
+    if "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
+        return None
+    try:
+        ambits = ["https://googleapis.com", "https://googleapis.com"]
+        creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
+        gc = gspread.authorize(creds)
+        full = gc.open_by_url(st.secrets["GOOGLE_SHEET_URL"]).sheet1
+        return full
+    except Exception:
+        return None
+
+def carregar_dades_globals(ruta_local, columnes):
+    full = connectar_google_sheets()
+    if full is not None:
+        registres = full.get_all_records()
+        if registres:
+            return pd.DataFrame(registres)
+        return pd.DataFrame(columns=columnes)
+    if os.path.exists(ruta_local):
+        return pd.read_csv(ruta_local)
+    return pd.DataFrame(columns=columnes)
+
+def desar_dades_globals(df_nou, ruta_local, columnes):
+    df_actual = carregar_dades_globals(ruta_local, columnes)
+    df_combinat = pd.concat([df_actual, df_nou], ignore_index=True)
+    df_combinat = df_combinat.drop_duplicates(subset=["estacio", "data", "hora", "especie"])
+
+    full = connectar_google_sheets()
+    if full is not None:
+        full.clear()
+        df_net = df_combinat.fillna("")
+        dades_llista = [df_net.columns.values.tolist()] + df_net.values.tolist()
+        full.update(dades_llista)
+    else:
+        df_combinat.to_csv(ruta_local, index=False)
+
 def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
     params = {"lat": lat, "lng": lon, "radius": radi_km, "per_page": max_especies}
-    res = requests.get(f"{BASE_INAT}/observations/species_counts", params=params, timeout=10).json()
-    cataleg = {}
-    for item in res.get("results", []):
-        taxon = item.get("taxon", {})
-        nom_cien = taxon.get("name")
-        nom_comu = taxon.get("preferred_common_name") or nom_cien
-        if nom_cien:
-            cataleg[nom_cien] = {"nom_comu": nom_comu, "observacions_zona": item.get("count", 0)}
-    return cataleg
+    try:
+        res = requests.get(f"{BASE_INAT}/observations/species_counts", params=params, timeout=10).json()
+        cataleg = {}
+        for item in res.get("results", []):
+            taxon = item.get("taxon", {})
+            nom_cien = taxon.get("name")
+            nom_comu = taxon.get("preferred_common_name") or nom_cien
+            if nom_cien:
+                cataleg[nom_cien] = {"nom_comu": nom_comu, "observacions_zona": item.get("count", 0)}
+        return cataleg
+    except Exception:
+        return {}
 
 def obtenir_meteo_horaria(lat, lon):
     domini_meteo = "api." + "open-meteo.com"
@@ -47,7 +116,6 @@ def obtenir_meteo_horaria(lat, lon):
             return df.set_index("hora_num")
     except Exception:
         pass
-
     return pd.DataFrame({
         "hora_num": range(24),
         "temperature_2m": [14.0] * 24,
@@ -88,7 +156,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
     punts = [{
         "lat": float(lat),
         "lon": float(lon),
-        "etiqueta": "📍 Estació Geolocalitzada",
+        "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
         "color": list((255, 75, 75)),
         "radi": 250
