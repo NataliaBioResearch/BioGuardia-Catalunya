@@ -1,0 +1,15 @@
+streamlit
+open-clip-torch
+transformers
+torch
+torchvision
+torchaudio
+librosa
+soundfile
+ephem
+requests
+pillow
+opencv-python-headless
+pandas
+matplotlib
+seaborn
