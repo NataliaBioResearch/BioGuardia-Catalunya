@@ -122,12 +122,8 @@ with tab1:
     st.subheader("📹🎙️ Processador de Clips de Càmera (Fototrampeig / Vigilància)")
     st.write("Arrossega de cop els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges gravats per la càmera. El sistema extraurà la data/hora del nom del fitxer i identificarà cada espècie.")
 
-
-
-
     clips_camera = st.file_uploader(
         "Selecciona un o diversos clips de la càmera",
-        type=["mp4", "mov", "avi", "wav", "webm", "wav", "mp3", "ogg", "jpg", "jpeg", "png", "webp"],
         accept_multiple_files=True
     )
 
