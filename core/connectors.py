@@ -89,8 +89,9 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
         "lat": float(lat),
         "lon": float(lon),
         "etiqueta": "📍 Estació Geolocalitzada",
-        "color": "#FF4B4B",
-        "mida": 120
+        "data_obs": "Punt de control actiu",
+        "color":,
+        "radi": 250
     }]
     try:
         res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=10).json()
@@ -99,14 +100,17 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
             if coords and len(coords) == 2:
                 taxon = item.get("taxon") or {}
                 nom = taxon.get("preferred_common_name") or taxon.get("name") or "Espècie no identificada"
+                cientific = taxon.get("name") or ""
+                data_obs = item.get("observed_on") or "Data desconeguda"
+                etiqueta_text = f"🌿 {nom} ({cientific})" if cientific and nom != cientific else f"🌿 {nom}"
                 punts.append({
                     "lat": float(coords[1]),
                     "lon": float(coords[0]),
-                    "etiqueta": f"🌿 {nom}",
-                    "color": "#2E8B57",
-                    "mida": 45
+                    "etiqueta": etiqueta_text,
+                    "data_obs": f"Observat el: {data_obs}",
+                    "color":,
+                    "radi": 110
                 })
     except Exception:
         pass
     return pd.DataFrame(punts)
-
