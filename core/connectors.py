@@ -5,8 +5,8 @@ import requests
 import pandas as pd
 from datetime import datetime
 
-BASE_GBIF = "https://api.gbif.org" + "/v1"
-BASE_INAT = "https://api.inaturalist.org" + "/v1"
+BASE_GBIF = "https://" + "api." + "gbif.org/v1"
+BASE_INAT = "https://" + "api." + "inaturalist.org/v1"
 
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
@@ -47,8 +47,7 @@ def obtenir_meteo_horaria(lat, lon):
             return df.set_index("hora_num")
     except Exception:
         pass
-    
-    # Dades de seguretat si l'API externa no respon
+
     return pd.DataFrame({
         "hora_num": range(24),
         "temperature_2m": [14.0] * 24,
@@ -72,7 +71,8 @@ def obtenir_fenologia(nom_cientific, lat, lon, mes_actual=None):
         dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params, timeout=8).json().get("results", {}).get("month_of_year", {})
         total = sum(int(v) for v in dades.values())
         pct = round((int(dades.get(str(mes_actual), 0)) / total * 100), 2) if total > 0 else 0
-        if total < 10: return "ℹ️ Poques dades històriques"
+        if total < 10:
+            return "ℹ️ Poques dades històriques"
         return f"⚠️ ANOMALIA MIGRATÒRIA ({pct}%)" if pct < 2.0 else f"✅ Època habitual ({pct}%)"
     except Exception:
         return "⚪ Sense dades fenològiques"
@@ -90,7 +90,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
         "lon": float(lon),
         "etiqueta": "📍 Estació Geolocalitzada",
         "data_obs": "Punt de control actiu",
-        "color":,
+        "color": list((255, 75, 75)),
         "radi": 250
     }]
     try:
@@ -108,7 +108,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color":,
+                    "color": list((46, 139, 87)),
                     "radi": 110
                 })
     except Exception:
