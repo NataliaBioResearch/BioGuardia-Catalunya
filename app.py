@@ -211,7 +211,7 @@ with tab1:
                 cataleg = descobrir_biodiversitat_local(lat, lon, radi_km=radi_mapa)
                 df_meteo = obtenir_meteo_horaria(lat, lon)
                 avui = datetime.now().strftime("%Y-%m-%d")
-                               pilot = [
+                pilot = [
                     {"hora": "02:03", "sensor": "Imatge (IR)", "nom": "Geneta", "cien": "Genetta genetta"},
                     {"hora": "03:42", "sensor": "Ecosó (Àudio)", "nom": "Xot eurasiàtic", "cien": "Otus scops"},
                     {"hora": "04:14", "sensor": "Ecosó (Àudio)", "nom": "Guineu", "cien": "Vulpes vulpes"},
