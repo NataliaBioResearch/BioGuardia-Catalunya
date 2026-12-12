@@ -30,7 +30,7 @@ def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
     return cataleg
 
 def obtenir_meteo_horaria(lat, lon):
-     domini_meteo = "api." + "open-meteo.com"
+    domini_meteo = "api." + "open-meteo.com"
     url = "https://" + domini_meteo + "/v1/forecast"
     params = {
         "latitude": lat, "longitude": lon,
