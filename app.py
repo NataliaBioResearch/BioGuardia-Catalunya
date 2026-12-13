@@ -32,7 +32,10 @@ COLUMNES = [
 def enriquir_i_desar(estacio, lat, lon, data_str, hora_str, sensor, nom_comu, nom_cien, confianca, notes, radi_km):
     cataleg = descobrir_biodiversitat_local(lat, lon, radi_km=radi_km)
     df_meteo = obtenir_meteo_horaria(lat, lon)
-    h_num = max(0, min(23, int(str(hora_str).split(":")[0])))
+    try:
+        h_num = max(0, min(23, int(str(hora_str).split(":")[0])))
+    except Exception:
+        h_num = 12
     meteo = df_meteo.loc[h_num]
     astro = calcular_astronomia(lat, lon, f"{data_str} {hora_str}:00")
     feno = obtenir_fenologia(nom_cien, lat, lon)
@@ -120,7 +123,7 @@ with tab1:
 
     st.divider()
     st.subheader("📹🎙️ Processador de Clips de Càmera (Fototrampeig / Vigilància)")
-    st.write("Arrossega de cop els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges gravats per la càmera. El sistema extraurà la data/hora del nom del fitxer i identificarà cada espècie.")
+    st.write("Arrossega de cop els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges gravats per la càmera. El sistema extraurà cada escena, la data/hora i identificarà cada espècie en alta definició.")
 
     clips_camera = st.file_uploader(
         "Selecciona un o diversos clips de la càmera",
@@ -134,27 +137,32 @@ with tab1:
             resultats_lot = []
 
             for idx, clip in enumerate(clips_camera):
-                with st.spinner(f"Analitzant clip {idx + 1}/{len(clips_camera)}: `{clip.name}`..."):
+                with st.spinner(f"Analitzant clip {idx + 1}/{len(clips_camera)}: `{clip.name}` (pot trigar uns segons si és un vídeo llarg)..."):
                     try:
-                        data_clip, hora_clip = extreure_data_hora_clip(clip.name)
+                        data_fitxer, hora_fitxer = extreure_data_hora_clip(clip.name)
                         if clip.type.startswith("video"):
-                            sensor_clip = "Vídeo Càmera (IA)"
+                            sensor_clip = "Vídeo Càmera HD (IA)"
                         elif clip.type.startswith("audio"):
                             sensor_clip = "Ecosó / Àudio (IA)"
                         else:
                             sensor_clip = "Fototrampeig (IA)"
 
-                        res_ia = identificar_especie_ia(clip.getvalue(), clip.type)
-                        fila = enriquir_i_desar(
-                            nom_estacio, lat, lon,
-                            data_clip, hora_clip, sensor_clip,
-                            res_ia.get("nom_comu", "Desconeguda"),
-                            res_ia.get("nom_cientific", "Desconeguda"),
-                            res_ia.get("confianca", "Mitjana"),
-                            f"[{clip.name}] {res_ia.get('notes', '')}",
-                            radi_mapa
-                        )
-                        resultats_lot.append(fila)
+                        llista_deteccions = identificar_especie_ia(clip.getvalue(), clip.type)
+
+                        for det in llista_deteccions:
+                            data_final = det.get("data_simulada") or data_fitxer
+                            hora_final = det.get("hora_simulada") or hora_fitxer
+
+                            fila = enriquir_i_desar(
+                                nom_estacio, lat, lon,
+                                data_final, hora_final, sensor_clip,
+                                det.get("nom_comu", "Desconeguda"),
+                                det.get("nom_cientific", "Desconeguda"),
+                                det.get("confianca", "Mitjana"),
+                                f"[{clip.name}] {det.get('notes', '')}",
+                                radi_mapa
+                            )
+                            resultats_lot.append(fila)
                     except Exception as e:
                         st.warning(f"No s'ha pogut processar `{clip.name}`: {e}")
 
@@ -162,7 +170,7 @@ with tab1:
 
             if resultats_lot:
                 df_lot = pd.concat(resultats_lot, ignore_index=True)
-                st.success(f"✅ Processats {len(df_lot)} clips correctament!")
+                st.success(f"✅ Processades {len(df_lot)} deteccions correctament!")
                 st.dataframe(df_lot, use_container_width=True)
 
     with st.expander("📂 Importar històric des d'un arxiu CSV (o carregar dades de mostra)"):
@@ -175,7 +183,7 @@ with tab1:
                 st.success(f"✅ S'han incorporat {len(df_csv)} registres al sistema!")
 
 with tab2:
-    st.subheader("Registre Global i Creuaments Ecològics")
+    st.subheader("📊 Registre Global i Creuaments Ecològics")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES)
 
     if df_g.empty:
@@ -187,23 +195,27 @@ with tab2:
         m3.metric("Alertes invasores", df_g["estat_ecologic"].astype(str).str.contains("Invasora", na=False).sum())
         m4.metric("Temp. mitjana (°C)", round(pd.to_numeric(df_g["temp_c"], errors="coerce").mean(), 1))
 
-        st.dataframe(df_g, use_container_width=True)
+        st.divider()
+        col_g1, col_g2 = st.columns(2)
+
+        with col_g1:
+            st.markdown("#### 🐾 Freqüència per Espècie")
+            comptatge_especies = df_g["especie"].value_counts()
+            st.bar_chart(comptatge_especies)
+
+        with col_g2:
+            st.markdown("#### 🌓 Activitat per Franja Lumínica")
+            comptatge_llum = df_g["llum"].value_counts()
+            st.bar_chart(comptatge_llum)
 
         st.divider()
-        st.subheader("📈 Creuaments de Metadades")
-        g1, g2 = st.columns(2)
-        with g1:
-            st.write("**Freqüència per espècie**")
-            st.bar_chart(df_g["especie"].value_counts())
-        with g2:
-            st.write("**Activitat segons fase de llum solar**")
-            st.bar_chart(df_g["llum"].value_counts())
+        st.markdown("#### 📋 Llistat Complet de Cites Enriquides")
+        st.dataframe(df_g, use_container_width=True)
 
-        csv_bytes = df_g.to_csv(index=False).encode("utf-8")
+        csv_desc = df_g.to_csv(index=False).encode("utf-8")
         st.download_button(
-            label="📥 Descarregar Registre Global (CSV)",
-            data=csv_bytes,
-            file_name=f"bioguardia_global_{datetime.now().strftime('%Y%m%d')}.csv",
+            label="⬇️ Descarregar Base de Dades en CSV",
+            data=csv_desc,
+            file_name=f"bioguardia_cadiretes_{datetime.now().strftime('%Y%m%d')}.csv",
             mime="text/csv"
         )
-
