@@ -276,7 +276,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
         "lon": float(lon),
         "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
-        "color": list((255, 75, 75)),
+        "color":,
         "radi": 250
     }]
     try:
@@ -294,7 +294,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color": list((46, 139, 87)),
+                    "color":,
                     "radi": 110
                 })
     except Exception:
@@ -308,6 +308,3 @@ def extreure_data_hora_clip(nom_arxiu):
         any_c, mes, dia, hora, minut = patro.groups()
         return f"{any_c}-{mes}-{dia}", f"{hora}:{minut}"
     return None, None
-
-
-
