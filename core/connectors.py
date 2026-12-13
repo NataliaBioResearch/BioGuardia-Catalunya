@@ -240,9 +240,13 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
             if isinstance(dades, dict):
                 dades = [dades]
             for item in dades:
-                seg_rel = float(item.get("segon_fotograma") or 1.0)
-                item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, inici + seg_rel)
-                item["notes"] = f"[{inici}s-{fi}s] " + item.get("notes", "")
+                notes_txt = item.get("notes", "")
+                if "acústica" in notes_txt.lower() and "visual" not in notes_txt.lower():
+                    item["fotograma"] = icona_audio_base64()
+                else:
+                    seg_rel = float(item.get("segon_fotograma") or 1.0)
+                    item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, inici + seg_rel) or icona_audio_base64()
+                item["notes"] = f"[{inici}s-{fi}s] " + notes_txt
                 totes_deteccions.append(item)
         return totes_deteccions
 
@@ -254,14 +258,17 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
     dades = json.loads(resposta.text)
     llista = [dades] if isinstance(dades, dict) else dades
     for item in llista:
-        if mime_type.startswith("video"):
+        notes_txt = item.get("notes", "")
+        if mime_type.startswith("audio") or ("acústica" in notes_txt.lower() and "visual" not in notes_txt.lower()):
+            item["fotograma"] = icona_audio_base64()
+        elif mime_type.startswith("video"):
             seg_rel = float(item.get("segon_fotograma") or 1.0)
-            item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, seg_rel)
+            item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, seg_rel) or icona_audio_base64()
         elif mime_type.startswith("image"):
             b64 = base64.b64encode(bytes_arxiu).decode("utf-8")
             item["fotograma"] = f"data:{mime_type};base64,{b64}"
         else:
-            item["fotograma"] = None
+            item["fotograma"] = icona_audio_base64()
     return llista
 
 def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte):
