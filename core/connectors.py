@@ -73,7 +73,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type):
     if not api_key:
         raise ValueError("Falta configurar GEMINI_API_KEY als Secrets de Streamlit.")
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, vertexai=False)
 
     prompt = (
         "Ets un biòleg i entomòleg expert en fauna de Catalunya ubicat al PEIN Massís de les Cadiretes. "
