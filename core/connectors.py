@@ -89,6 +89,16 @@ def avaluar_estatus_ecologic(nom_cientific, lat, lon, cataleg_local):
 
     return "✅ Autòctona" if nom_cientific in cataleg_local else "🆕 Nova cita local"
 
+def icona_audio_base64():
+    """Genera una imatge SVG en base64 per a deteccions acústiques."""
+    svg = '''<svg xmlns="http://w3.org" width="160" height="90" viewBox="0 0 160 90">
+        <rect width="160" height="90" rx="8" fill="#1e293b"/>
+        <text x="80" y="45" font-size="28" text-anchor="middle" dominant-baseline="middle">🔊</text>
+        <text x="80" y="72" font-family="sans-serif" font-size="11" fill="#94a3b8" text-anchor="middle">DETECCIÓ ACÚSTICA</text>
+    </svg>'''
+    b64 = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
+    return f"data:image/svg+xml;base64,{b64}"
+
 def extreure_fotograma_base64(bytes_arxiu, segon_exacte):
     """Extreu 1 fotograma en el segon indicat i el retorna en base64 per a Streamlit."""
     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp_in:
