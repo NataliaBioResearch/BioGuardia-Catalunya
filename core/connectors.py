@@ -276,7 +276,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
         "lon": float(lon),
         "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
-        "color":,
+        "color": list((255, 75, 75)),
         "radi": 250
     }]
     try:
@@ -294,17 +294,9 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color":,
+                    "color": list((46, 139, 87)),
                     "radi": 110
                 })
     except Exception:
         pass
     return pd.DataFrame(punts)
-
-def extreure_data_hora_clip(nom_arxiu):
-    # Busca patrons com 20261212_034215 o 2026-12-12_03-42-15 només si existeixen al nom de l'arxiu
-    patro = re.search(r"(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[\s_-]?(\d{2})[:-]?(\d{2})", nom_arxiu)
-    if patro:
-        any_c, mes, dia, hora, minut = patro.groups()
-        return f"{any_c}-{mes}-{dia}", f"{hora}:{minut}"
-    return None, None
