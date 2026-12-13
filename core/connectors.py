@@ -1,28 +1,50 @@
-import re
 import os
 import json
-import math
-import ephem
-import gspread
-import requests
-import pandas as pd
+import tempfile
 import streamlit as st
-from datetime import datetime
 from google import genai
 from google.genai import types
-from google.oauth2.service_account import Credentials
+from moviepy.editor import VideoFileClip
 
-BASE_GBIF = "https://gbif.org"
-BASE_INAT = "https://inaturalist.org"
+def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=20):
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp_in:
+        tmp_in.write(bytes_arxiu)
+        ruta_in = tmp_in.name
 
-ESPECIES_INVASORES_CAT = {
-    "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
-    "Myiopsitta monachus": "Cotorra argentina (Invasora)",
-    "Psittacula krameri": "Cotorra de Kramer (Invasora)",
-    "Trachemys scripta": "Tortuga de Florida (Invasora)",
-    "Vespa velutina": "Vespa asiàtica (Invasora)",
-    "Procyon lotor": "Ós rentador (Invasora - Alerta)"
-}
+    fragments_bytes = []
+    try:
+        clip = VideoFileClip(ruta_in)
+        durada_total = clip.duration
+        
+        # Dividim el vídeo en blocs de 20 segons mantenint la resolució original
+        for inici in range(0, int(durada_total), durada_fragment):
+            fi = min(inici + durada_fragment, durada_total)
+            subclip = clip.subclip(inici, fi)
+            ruta_frag = ruta_in.replace(".mp4", f"_frag_{inici}.mp4")
+            
+            # Mantenim el 100% de la resolució (sense resize) però a 2 FPS
+            subclip.write_videofile(
+                ruta_frag,
+                fps=2,
+                codec="libx264",
+                audio_codec="aac",
+                preset="fast",
+                ffmpeg_params=["-crf", "22"],  # Alta qualitat visual
+                logger=None
+            )
+            subclip.close()
+            
+            with open(ruta_frag, "rb") as f:
+                fragments_bytes.append((inici, fi, f.read()))
+                
+            if os.path.exists(ruta_frag):
+                os.remove(ruta_frag)
+                
+        clip.close()
+        return fragments_bytes
+    finally:
+        if os.path.exists(ruta_in):
+            os.remove(ruta_in)
 
 def identificar_especie_ia(bytes_arxiu, mime_type):
     api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
@@ -35,12 +57,34 @@ def identificar_especie_ia(bytes_arxiu, mime_type):
         client = genai.Client(api_key=api_key)
 
     prompt = (
-        "Ets un biòleg expert en fauna i flora de Catalunya. Analitza aquesta imatge, àudio o vídeo "
-        "i identifica l'espècie biològica principal que hi apareix o s'hi escolta. "
+        "Ets un biòleg i entomòleg expert en fauna de Catalunya. Analitza amb detall visual i acústic "
+        "aquest arxiu (fixa't en patrons d'ales de papallones, abdomen d'himenòpters com Vespa velutina, o sons). "
         "Respon EXCLUSIVAMENT amb un objecte JSON vàlid amb aquestes claus exactes: "
-        '{"nom_comu": "Nom en català", "nom_cientific": "Gènere espècie", "confianca": "Alta/Mitjana/Baixa", "notes": "Breu justificació"}'
+        '{"nom_comu": "Nom en català", "nom_cientific": "Gènere espècie", "confianca": "Alta/Mitjana/Baixa", "notes": "Detalls morfològics o acústics observats"}'
     )
 
+    # Si és un vídeo gran (> 15 MB), el processem per fragments d'alta definició
+    if mime_type.startswith("video") and len(bytes_arxiu) > 15 * 1024 * 1024:
+        fragments = preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=20)
+        resultats = []
+        
+        for inici, fi, frag_bytes in fragments:
+            resposta = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=[
+                    types.Part.from_bytes(data=frag_bytes, mime_type="video/mp4"),
+                    f"{prompt} (Fragment del segon {inici} al {fi})"
+                ],
+                config=types.GenerateContentConfig(response_mime_type="application/json")
+            )
+            dades = json.loads(resposta.text)
+            dades["notes"] = f"[{inici}s-{fi}s] " + dades.get("notes", "")
+            resultats.append(dades)
+            
+        # Retornem el primer resultat o una llista si el teu app.py està preparat per múltiples files
+        return resultats[0] if len(resultats) == 1 else resultats
+
+    # Per a imatges d'alta resolució o vídeos curts (< 15 MB)
     resposta = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=[
@@ -50,151 +94,3 @@ def identificar_especie_ia(bytes_arxiu, mime_type):
         config=types.GenerateContentConfig(response_mime_type="application/json")
     )
     return json.loads(resposta.text)
-
-def connectar_google_sheets():
-    if "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
-        return None
-    try:
-        ambits = [
-            "https://googleapis.com",
-            "https://googleapis.com"
-        ]
-        creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
-        gc = gspread.authorize(creds)
-        full = gc.open_by_url(st.secrets["GOOGLE_SHEET_URL"]).sheet1
-        return full
-    except Exception:
-        return None
-
-def carregar_dades_globals(ruta_local, columnes):
-    full = connectar_google_sheets()
-    if full is not None:
-        registres = full.get_all_records()
-        if registres:
-            return pd.DataFrame(registres)
-        return pd.DataFrame(columns=columnes)
-    if os.path.exists(ruta_local):
-        return pd.read_csv(ruta_local)
-    return pd.DataFrame(columns=columnes)
-
-def desar_dades_globals(df_nou, ruta_local, columnes):
-    df_actual = carregar_dades_globals(ruta_local, columnes)
-    df_combinat = pd.concat([df_actual, df_nou], ignore_index=True)
-    df_combinat = df_combinat.drop_duplicates(subset=["estacio", "data", "hora", "especie"])
-
-    full = connectar_google_sheets()
-    if full is not None:
-        full.clear()
-        df_net = df_combinat.fillna("")
-        dades_llista = [df_net.columns.values.tolist()] + df_net.values.tolist()
-        full.update(dades_llista)
-    else:
-        df_combinat.to_csv(ruta_local, index=False)
-
-def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
-    params = {"lat": lat, "lng": lon, "radius": radi_km, "per_page": max_especies}
-    try:
-        res = requests.get(f"{BASE_INAT}/observations/species_counts", params=params, timeout=10).json()
-        cataleg = {}
-        for item in res.get("results", []):
-            taxon = item.get("taxon", {})
-            nom_cien = taxon.get("name")
-            nom_comu = taxon.get("preferred_common_name") or nom_cien
-            if nom_cien:
-                cataleg[nom_cien] = {"nom_comu": nom_comu, "observacions_zona": item.get("count", 0)}
-        return cataleg
-    except Exception:
-        return {}
-
-def obtenir_meteo_horaria(lat, lon):
-    url = "https://open-meteo.com"
-    params = {
-        "latitude": lat,
-        "longitude": lon,
-        "hourly": "temperature_2m,relative_humidity_2m,precipitation",
-        "timezone": "Europe/Madrid",
-        "forecast_days": 1
-    }
-    try:
-        resposta = requests.get(url, params=params, timeout=10).json()
-        if "hourly" in resposta:
-            df = pd.DataFrame(resposta["hourly"])
-            df["hora_num"] = pd.to_datetime(df["time"]).dt.hour
-            return df.set_index("hora_num")
-    except Exception:
-        pass
-    return pd.DataFrame({
-        "hora_num": range(24),
-        "temperature_2m": [14.0] * 24,
-        "relative_humidity_2m": [65] * 24,
-        "precipitation": [0.0] * 24
-    }).set_index("hora_num")
-
-def calcular_astronomia(lat, lon, data_hora_str):
-    obs = ephem.Observer()
-    obs.lat, obs.lon, obs.date = str(lat), str(lon), data_hora_str
-    alt_sol = math.degrees(ephem.Sun(obs).alt)
-    lluna = round(ephem.Moon(obs).phase, 1)
-    llum = "☀️ Dia" if alt_sol > 0 else ("🌅 Crepuscle" if alt_sol >= -18 else "🌑 Nit tancada")
-    return {"estat_llum_solar": llum, "lluna_il_luminacio_%": lluna}
-
-def obtenir_fenologia(nom_cientific, lat, lon, mes_actual=None):
-    if mes_actual is None:
-        mes_actual = datetime.now().month
-    params = {"taxon_name": nom_cientific, "nelat": 42.86, "nelng": 3.33, "swlat": 40.52, "swlng": 0.15, "date_field": "observed", "interval": "month_of_year"}
-    try:
-        dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params, timeout=8).json().get("results", {}).get("month_of_year", {})
-        total = sum(int(v) for v in dades.values())
-        pct = round((int(dades.get(str(mes_actual), 0)) / total * 100), 2) if total > 0 else 0
-        if total < 10:
-            return "ℹ️ Poques dades històriques"
-        return f"⚠️ ANOMALIA MIGRATÒRIA ({pct}%)" if pct < 2.0 else f"✅ Època habitual ({pct}%)"
-    except Exception:
-        return "⚪ Sense dades fenològiques"
-
-def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
-    params = {
-        "lat": lat,
-        "lng": lon,
-        "radius": radi_km,
-        "per_page": max_obs,
-        "order_by": "observed_on"
-    }
-    punts = [{
-        "lat": float(lat),
-        "lon": float(lon),
-        "etiqueta": "📍 Estació / Posició GPS",
-        "data_obs": "Punt de control actiu",
-        "color":,
-        "radi": 250
-    }]
-    try:
-        res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=10).json()
-        for item in res.get("results", []):
-            coords = item.get("geojson", {}).get("coordinates")
-            if coords and len(coords) == 2:
-                taxon = item.get("taxon") or {}
-                nom = taxon.get("preferred_common_name") or taxon.get("name") or "Espècie no identificada"
-                cientific = taxon.get("name") or ""
-                data_obs = item.get("observed_on") or "Data desconeguda"
-                etiqueta_text = f"🌿 {nom} ({cientific})" if cientific and nom != cientific else f"🌿 {nom}"
-                punts.append({
-                    "lat": float(coords[1]),
-                    "lon": float(coords[0]),
-                    "etiqueta": etiqueta_text,
-                    "data_obs": f"Observat el: {data_obs}",
-                    "color":,
-                    "radi": 110
-                })
-    except Exception:
-        pass
-    return pd.DataFrame(punts)
-
-def extreure_data_hora_clip(nom_arxiu):
-    # Busca patrons com 20261212_034215 o 2026-12-12_03-42-15 al nom de l'arxiu de la càmera
-    patro = re.search(r"(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[\s_-]?(\d{2})[:-]?(\d{2})", nom_arxiu)
-    if patro:
-        any_c, mes, dia, hora, minut = patro.groups()
-        return f"{any_c}-{mes}-{dia}", f"{hora}:{minut}"
-    ara = datetime.now()
-    return ara.strftime("%Y-%m-%d"), ara.strftime("%H:%M")
