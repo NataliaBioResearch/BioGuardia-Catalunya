@@ -7,6 +7,7 @@ from streamlit_geolocation import streamlit_geolocation
 from core.connectors import (
     extreure_data_hora_clip,
     identificar_especie_ia,
+    geolocalitzar_ubicacio,
     connectar_google_sheets,
     carregar_dades_globals,
     desar_dades_globals,
@@ -29,45 +30,88 @@ COLUMNES = [
     "fenologia", "llum", "lluna_%", "temp_c", "humitat_%", "notes"
 ]
 
-def enriquir_i_desar(estacio, lat, lon, data_str, hora_str, sensor, nom_comu, nom_cien, confianca, notes, radi_km):
-    cataleg = descobrir_biodiversitat_local(lat, lon, radi_km=radi_km)
-    df_meteo = obtenir_meteo_horaria(lat, lon)
-    try:
-        h_num = max(0, min(23, int(str(hora_str).split(":")[0])))
-    except Exception:
-        h_num = 12
-    meteo = df_meteo.loc[h_num]
-    astro = calcular_astronomia(lat, lon, f"{data_str} {hora_str}:00")
-    feno = obtenir_fenologia(nom_cien, lat, lon)
+def netejar_valor(val):
+    if val is None or str(val).strip().lower() in ("null", "none", ""):
+        return None
+    return str(val).strip()
+
+def enriquir_i_desar(estacio_def, lat_def, lon_def, data_str, hora_str, ubicacio_det, llum_ia, sensor, nom_comu, nom_cien, confianca, notes, radi_km):
+    # 1. Ubicació i coordenades (prioritza la detectada al vídeo/arxiu si existeix)
+    ubicacio_neta = netejar_valor(ubicacio_det)
+    if ubicacio_neta:
+        estacio_final = ubicacio_neta
+        lat_final, lon_final = geolocalitzar_ubicacio(ubicacio_neta, lat_def, lon_def)
+    else:
+        estacio_final = estacio_def
+        lat_final, lon_final = lat_def, lon_def
+
+    # 2. Data, hora, astronomia i meteorologia (només es calculen si hi ha dades reals)
+    data_neta = netejar_valor(data_str)
+    hora_neta = netejar_valor(hora_str)
+
+    temp_c = None
+    humitat = None
+    lluna_pct = None
+    llum_final = llum_ia or "⚪ Desconeguda"
+    mes_obs = None
+
+    if data_neta:
+        try:
+            mes_obs = int(data_neta.split("-")[1])
+        except Exception:
+            mes_obs = None
+
+    if data_neta and hora_neta:
+        try:
+            astro = calcular_astronomia(lat_final, lon_final, f"{data_neta} {hora_neta}:00")
+            llum_final = astro["estat_llum_solar"]
+            lluna_pct = astro["lluna_il_luminacio_%"]
+        except Exception:
+            pass
+
+        df_meteo = obtenir_meteo_horaria(lat_final, lon_final, data_str=data_neta)
+        if df_meteo is not None:
+            try:
+                h_num = max(0, min(23, int(hora_neta.split(":")[0])))
+                if h_num in df_meteo.index:
+                    meteo = df_meteo.loc[h_num]
+                    temp_c = round(float(meteo["temperature_2m"]), 1)
+                    humitat = int(meteo["relative_humidity_2m"])
+            except Exception:
+                pass
+
+    # 3. Context ecològic i fenologia
+    cataleg = descobrir_biodiversitat_local(lat_final, lon_final, radi_km=radi_km)
+    feno = obtenir_fenologia(nom_cien, lat_final, lon_final, mes_actual=mes_obs)
     estat_eco = ESPECIES_INVASORES_CAT.get(
         nom_cien,
         "✅ Autòctona" if nom_cien in cataleg else "🆕 Nova cita local"
     )
 
     fila = pd.DataFrame([{
-        "estacio": estacio,
-        "lat": round(float(lat), 5),
-        "lon": round(float(lon), 5),
-        "data": data_str,
-        "hora": hora_str,
+        "estacio": estacio_final,
+        "lat": round(float(lat_final), 5),
+        "lon": round(float(lon_final), 5),
+        "data": data_neta if data_neta else "Sense data",
+        "hora": hora_neta if hora_neta else "Sense hora",
         "sensor": sensor,
         "especie": nom_comu,
         "nom_cientific": nom_cien,
         "confianca_ia": confianca,
         "estat_ecologic": estat_eco,
         "fenologia": feno,
-        "llum": astro["estat_llum_solar"],
-        "lluna_%": astro["lluna_il_luminacio_%"],
-        "temp_c": meteo["temperature_2m"],
-        "humitat_%": meteo["relative_humidity_2m"],
+        "llum": llum_final,
+        "lluna_%": lluna_pct if lluna_pct is not None else "N/D",
+        "temp_c": temp_c if temp_c is not None else "N/D",
+        "humitat_%": humitat if humitat is not None else "N/D",
         "notes": notes
     }])
     desar_dades_globals(fila, RUTA_LOCAL, COLUMNES)
     return fila
 
 with st.sidebar:
-    st.title("📍 Geolocalització")
-    st.write("Prem el botó per detectar la teva posició GPS:")
+    st.title("📍 Geolocalització per defecte")
+    st.write("S'utilitzarà si el vídeo no conté ubicació pròpia:")
     ubicacio_gps = streamlit_geolocation()
 
     if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
@@ -92,7 +136,7 @@ with st.sidebar:
         st.caption("💾 Base de dades: **CSV Local** (configura Google Sheets als Secrets per persistència al núvol)")
 
 st.title("🌿 BioGuardia Catalunya: Xarxa Intel·ligent de Biodiversitat")
-st.write("Detecció automàtica d'espècies per IA multimodal (càmeres de fototrampeig, àudio i vídeo), geolocalització GPS i anàlisi ecològica.")
+st.write("Detecció automàtica d'espècies per IA multimodal (càmeres de fototrampeig, àudio i vídeo), lectura OCR de data/hora/ubicació i anàlisi ecològica.")
 
 tab1, tab2 = st.tabs(["🤖 1. Càmera / Captura IA i Mapa", "📊 2. Base de Dades i Creuaments"])
 
@@ -123,7 +167,7 @@ with tab1:
 
     st.divider()
     st.subheader("📹🎙️ Processador de Clips de Càmera (Fototrampeig / Vigilància)")
-    st.write("Arrossega de cop els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges gravats per la càmera. El sistema extraurà cada escena, la data/hora i identificarà cada espècie en alta definició.")
+    st.write("Arrossega els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges. El sistema separarà cada seqüència, llegirà la data, hora i ubicació sobreimpreses i identificarà cada espècie visualment i acústicament.")
 
     clips_camera = st.file_uploader(
         "Selecciona un o diversos clips de la càmera",
@@ -147,15 +191,22 @@ with tab1:
                         else:
                             sensor_clip = "Fototrampeig (IA)"
 
-                        llista_deteccions = identificar_especie_ia(clip.getvalue(), clip.type)
+                        llista_deteccions = identificar_especie_ia(
+                            clip.getvalue(),
+                            clip.type,
+                            nom_arxiu=clip.name
+                        )
 
                         for det in llista_deteccions:
-                            data_final = det.get("data_simulada") or data_fitxer
-                            hora_final = det.get("hora_simulada") or hora_fitxer
+                            data_final = netejar_valor(det.get("data")) or data_fitxer
+                            hora_final = netejar_valor(det.get("hora")) or hora_fitxer
+                            ubicacio_final = netejar_valor(det.get("ubicacio"))
 
                             fila = enriquir_i_desar(
                                 nom_estacio, lat, lon,
-                                data_final, hora_final, sensor_clip,
+                                data_final, hora_final, ubicacio_final,
+                                det.get("franja_llum"),
+                                sensor_clip,
                                 det.get("nom_comu", "Desconeguda"),
                                 det.get("nom_cientific", "Desconeguda"),
                                 det.get("confianca", "Mitjana"),
@@ -189,11 +240,14 @@ with tab2:
     if df_g.empty:
         st.info("Encara no hi ha registres. Puja clips de càmera o un CSV a la Pestanya 1 per començar.")
     else:
+        temp_numerica = pd.to_numeric(df_g["temp_c"], errors="coerce")
+        temp_mitjana = f"{round(temp_numerica.mean(), 1)} °C" if not temp_numerica.dropna().empty else "N/D"
+
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total registres", len(df_g))
         m2.metric("Espècies úniques", df_g["nom_cientific"].nunique())
         m3.metric("Alertes invasores", df_g["estat_ecologic"].astype(str).str.contains("Invasora", na=False).sum())
-        m4.metric("Temp. mitjana (°C)", round(pd.to_numeric(df_g["temp_c"], errors="coerce").mean(), 1))
+        m4.metric("Temp. mitjana", temp_mitjana)
 
         st.divider()
         col_g1, col_g2 = st.columns(2)
@@ -216,6 +270,6 @@ with tab2:
         st.download_button(
             label="⬇️ Descarregar Base de Dades en CSV",
             data=csv_desc,
-            file_name=f"bioguardia_cadiretes_{datetime.now().strftime('%Y%m%d')}.csv",
+            file_name=f"bioguardia_catalunya_{datetime.now().strftime('%Y%m%d')}.csv",
             mime="text/csv"
         )
