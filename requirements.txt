@@ -9,3 +9,4 @@ google-auth
 streamlit-geolocation
 moviepy<2.0
 imageio-ffmpeg
+openpyxl
