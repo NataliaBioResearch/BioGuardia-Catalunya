@@ -180,7 +180,7 @@ def obtenir_meteo_horaria(lat, lon):
         "timezone": "Europe/Madrid",
         "forecast_days": 1
     }
-    try:
+        try:
         resposta = requests.get(url, params=params, timeout=10).json()
         if "hourly" in resposta:
             df = pd.DataFrame(resposta["hourly"])
