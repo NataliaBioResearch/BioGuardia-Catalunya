@@ -8,6 +8,7 @@ import gspread
 import imageio_ffmpeg
 import requests
 import tempfile
+import time
 import pandas as pd
 import streamlit as st
 import subprocess
@@ -153,6 +154,23 @@ def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
     finally:
         if os.path.exists(ruta_in):
             os.remove(ruta_in)
+
+    def cridar_gemini_segur(client, continguts, config):
+    models_disponibles = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"]
+    for intent in range(3):
+        model_actual = models_disponibles[intent % len(models_disponibles)]
+        try:
+            return client.models.generate_content(
+                model=model_actual,
+                contents=continguts,
+                config=config
+            )
+        except Exception as e:
+            if "503" in str(e) or "UNAVAILABLE" in str(e) or "429" in str(e):
+                time.sleep(3 * (intent + 1))
+                continue
+            raise e
+    raise RuntimeError("Els servidors de Gemini estan saturats temporalment. Torna-ho a provar d'aquí a 1 minut.")
 
 def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
     api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
