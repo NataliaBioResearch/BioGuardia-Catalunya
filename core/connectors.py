@@ -300,3 +300,9 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
     except Exception:
         pass
     return pd.DataFrame(punts)
+def extreure_data_hora_clip(nom_arxiu):
+    patro = re.search(r"(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[\s_-]?(\d{2})[:-]?(\d{2})", nom_arxiu)
+    if patro:
+        any_c, mes, dia, hora, minut = patro.groups()
+        return f"{any_c}-{mes}-{dia}", f"{hora}:{minut}"
+    return None, None
