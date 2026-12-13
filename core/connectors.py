@@ -104,6 +104,9 @@ def extreure_fotograma_base64(bytes_arxiu, segon_exacte):
             ruta_img
         ]
         subprocess.run(comanda, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not os.path.exists(ruta_img) and seg > 1.5:
+            comanda[3] = str(seg - 1.5)
+            subprocess.run(comanda, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if os.path.exists(ruta_img):
             with open(ruta_img, "rb") as f:
                 b64 = base64.b64encode(f.read()).decode("utf-8")
