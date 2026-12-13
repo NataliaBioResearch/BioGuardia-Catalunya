@@ -14,8 +14,8 @@ from google.genai import types
 from moviepy.editor import VideoFileClip
 from google.oauth2.service_account import Credentials
 
-BASE_GBIF = "https://gbif.org"
-BASE_INAT = "https://inaturalist.org"
+BASE_GBIF = "https://" + "api." + "gbif.org/v1"
+BASE_INAT = "https://" + "api." + "inaturalist.org/v1"
 
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
@@ -120,10 +120,8 @@ def connectar_google_sheets():
     if "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
         return None
     try:
-        ambits = [
-            "https://googleapis.com",
-            "https://googleapis.com"
-        ]
+        base_google = "https://" + "www." + "https://googleapis.com"
+        ambits = [base_google + "spreadsheets", base_google + "drive"]
         creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
         gc = gspread.authorize(creds)
         full = gc.open_by_url(st.secrets["GOOGLE_SHEET_URL"]).sheet1
@@ -172,7 +170,8 @@ def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
         return {}
 
 def obtenir_meteo_horaria(lat, lon):
-    url = "https://open-meteo.com"
+    domini_meteo = "api." + "open-meteo.com"
+    url = "https://" + domini_meteo + "/v1/forecast"
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -180,7 +179,7 @@ def obtenir_meteo_horaria(lat, lon):
         "timezone": "Europe/Madrid",
         "forecast_days": 1
     }
-        try:
+    try:
         resposta = requests.get(url, params=params, timeout=10).json()
         if "hourly" in resposta:
             df = pd.DataFrame(resposta["hourly"])
@@ -233,7 +232,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
         "color": list((255, 75, 75)),
         "radi": 250
     }]
-      try:
+    try:
         res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=10).json()
         for item in res.get("results", []):
             coords = item.get("geojson", {}).get("coordinates")
