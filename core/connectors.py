@@ -12,8 +12,8 @@ from google import genai
 from google.genai import types
 from google.oauth2.service_account import Credentials
 
-BASE_GBIF = "https://" + "api." + "gbif.org/v1"
-BASE_INAT = "https://" + "api." + "inaturalist.org/v1"
+BASE_GBIF = "https://gbif.org"
+BASE_INAT = "https://inaturalist.org"
 
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
@@ -29,7 +29,11 @@ def identificar_especie_ia(bytes_arxiu, mime_type):
     if not api_key:
         raise ValueError("Falta configurar GEMINI_API_KEY als Secrets de Streamlit.")
 
-    client = genai.Client(api_key=api_key)
+    if api_key.startswith("AQ."):
+        client = genai.Client(vertexai=True, api_key=api_key)
+    else:
+        client = genai.Client(api_key=api_key)
+
     prompt = (
         "Ets un biòleg expert en fauna i flora de Catalunya. Analitza aquesta imatge, àudio o vídeo "
         "i identifica l'espècie biològica principal que hi apareix o s'hi escolta. "
@@ -51,7 +55,10 @@ def connectar_google_sheets():
     if "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
         return None
     try:
-        ambits = ["https://googleapis.com", "https://googleapis.com"]
+        ambits = [
+            "https://googleapis.com",
+            "https://googleapis.com"
+        ]
         creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
         gc = gspread.authorize(creds)
         full = gc.open_by_url(st.secrets["GOOGLE_SHEET_URL"]).sheet1
@@ -100,8 +107,7 @@ def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
         return {}
 
 def obtenir_meteo_horaria(lat, lon):
-    domini_meteo = "api." + "open-meteo.com"
-    url = "https://" + domini_meteo + "/v1/forecast"
+    url = "https://open-meteo.com"
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -159,7 +165,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
         "lon": float(lon),
         "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
-        "color": list((255, 75, 75)),
+        "color":,
         "radi": 250
     }]
     try:
@@ -177,7 +183,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color": list((46, 139, 87)),
+                    "color":,
                     "radi": 110
                 })
     except Exception:
