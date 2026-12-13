@@ -143,7 +143,23 @@ def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte):
     if match_coords:
         return float(match_coords.group(1)), float(match_coords.group(2))
 
-    # 2. Cerca el nom del lloc a l'API de geocodificació d'Open-Meteo
+    # 2. Comprova espais naturals de Catalunya (nou bloc)
+    INDRETS_NATURALS = {
+        "serralada de marina": (41.4830, 2.2660),
+        "collserola": (41.4360, 2.0940),
+        "montseny": (41.7730, 2.4110),
+        "cadiretes": (41.7580, 2.9280),
+        "aiguamolls": (42.2260, 3.0950),
+        "delta de l'ebre": (40.7060, 0.7280),
+        "garraf": (41.2910, 1.8830),
+        "montserrat": (41.5930, 1.8370)
+    }
+    text_baix = str(text_ubicacio).lower()
+    for clau, coords in INDRETS_NATURALS.items():
+        if clau in text_baix:
+            return coords
+
+    # 3. Cerca el nom del municipi a l'API de geocodificació d'Open-Meteo
     try:
         nom_net = re.sub(r"[_-]", " ", str(text_ubicacio)).strip()
         url = "https://open-meteo.com"
