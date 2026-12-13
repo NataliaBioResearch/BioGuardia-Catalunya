@@ -90,7 +90,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type):
         fragments = preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25)
         for inici, fi, frag_bytes in fragments:
             resposta = client.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash-lite",
                 contents=[
                     types.Part.from_bytes(data=frag_bytes, mime_type="video/mp4"),
                     f"{prompt} (Tram del segon {inici} al {fi})"
@@ -106,7 +106,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type):
         return totes_deteccions
 
     resposta = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=[
             types.Part.from_bytes(data=bytes_arxiu, mime_type=mime_type),
             prompt
