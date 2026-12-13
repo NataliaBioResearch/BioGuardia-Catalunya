@@ -38,12 +38,19 @@ def netejar_valor(val):
 def enriquir_i_desar(estacio_def, lat_def, lon_def, data_str, hora_str, ubicacio_det, llum_ia, sensor, nom_comu, nom_cien, confianca, notes, radi_km):
     # 1. Ubicació i coordenades (prioritza la detectada al vídeo/arxiu si existeix)
     ubicacio_neta = netejar_valor(ubicacio_det)
+    estacio_barra = netejar_valor(estacio_def)
+
     if ubicacio_neta:
         estacio_final = ubicacio_neta
         lat_final, lon_final = geolocalitzar_ubicacio(ubicacio_neta, lat_def, lon_def)
+    elif estacio_barra:
+        estacio_final = estacio_barra
+        lat_final, lon_final = geolocalitzar_ubicacio(estacio_barra, lat_def, lon_def)
     else:
-        estacio_final = estacio_def
+        estacio_final = "Sense ubicació"
         lat_final, lon_final = lat_def, lon_def
+
+    te_coords = (lat_final is not None and lon_final is not None)
 
     # 2. Data, hora, astronomia i meteorologia (només es calculen si hi ha dades reals)
     data_neta = netejar_valor(data_str)
@@ -61,7 +68,7 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, data_str, hora_str, ubicacio
         except Exception:
             mes_obs = None
 
-    if data_neta and hora_neta:
+    if te_coords and data_neta and hora_neta:
         try:
             astro = calcular_astronomia(lat_final, lon_final, f"{data_neta} {hora_neta}:00")
             llum_final = astro["estat_llum_solar"]
@@ -81,17 +88,21 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, data_str, hora_str, ubicacio
                 pass
 
     # 3. Context ecològic i fenologia
-    cataleg = descobrir_biodiversitat_local(lat_final, lon_final, radi_km=radi_km)
-    feno = obtenir_fenologia(nom_cien, lat_final, lon_final, mes_actual=mes_obs)
-    estat_eco = ESPECIES_INVASORES_CAT.get(
-        nom_cien,
-        "✅ Autòctona" if nom_cien in cataleg else "🆕 Nova cita local"
-    )
+    if te_coords:
+        cataleg = descobrir_biodiversitat_local(lat_final, lon_final, radi_km=radi_km)
+        feno = obtenir_fenologia(nom_cien, lat_final, lon_final, mes_actual=mes_obs)
+        estat_eco = ESPECIES_INVASORES_CAT.get(
+            nom_cien,
+            "✅ Autòctona" if nom_cien in cataleg else "🆕 Nova cita local"
+        )
+    else:
+        feno = obtenir_fenologia(nom_cien, 41.8, 1.5, mes_actual=mes_obs)
+        estat_eco = ESPECIES_INVASORES_CAT.get(nom_cien, "⚪ Sense coordenades locals")
 
     fila = pd.DataFrame([{
         "estacio": estacio_final,
-        "lat": round(float(lat_final), 5),
-        "lon": round(float(lon_final), 5),
+        "lat": round(float(lat_final), 5) if te_coords else "N/D",
+        "lon": round(float(lon_final), 5) if te_coords else "N/D",
         "data": data_neta if data_neta else "Sense data",
         "hora": hora_neta if hora_neta else "Sense hora",
         "sensor": sensor,
@@ -110,8 +121,8 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, data_str, hora_str, ubicacio
     return fila
 
 with st.sidebar:
-    st.title("📍 Geolocalització per defecte")
-    st.write("S'utilitzarà si el vídeo no conté ubicació pròpia:")
+    st.title("📍 Geolocalització")
+    st.write("Opcional: activa el GPS o escriu un indret si el vídeo no en té:")
     ubicacio_gps = streamlit_geolocation()
 
     if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
@@ -120,13 +131,17 @@ with st.sidebar:
         estacio_def = f"GPS_{round(lat_def, 3)}_{round(lon_def, 3)}"
         st.success(f"GPS actiu: {lat_def:.4f}, {lon_def:.4f}")
     else:
-        lat_def = 41.7580
-        lon_def = 2.9280
-        estacio_def = "EIN_Puig_Cadiretes"
+        lat_def = None
+        lon_def = None
+        estacio_def = ""
 
-    nom_estacio = st.text_input("Nom de l'indret / Estació", value=estacio_def)
-    lat = st.number_input("Latitud", value=lat_def, format="%.5f")
-    lon = st.number_input("Longitud", value=lon_def, format="%.5f")
+    nom_estacio = st.text_input(
+        "Nom de l'indret / Estació",
+        value=estacio_def,
+        placeholder="Es detectarà del vídeo..."
+    )
+    lat = st.number_input("Latitud", value=lat_def, format="%.5f", placeholder="En blanc")
+    lon = st.number_input("Longitud", value=lon_def, format="%.5f", placeholder="En blanc")
     radi_mapa = st.slider("Radi d'exploració (km)", min_value=1, max_value=25, value=5)
 
     st.divider()
@@ -141,29 +156,32 @@ st.write("Detecció automàtica d'espècies per IA multimodal (càmeres de fotot
 tab1, tab2 = st.tabs(["🤖 1. Càmera / Captura IA i Mapa", "📊 2. Base de Dades i Creuaments"])
 
 with tab1:
-    st.subheader(f"🗺️ Mapa interactiu: {nom_estacio}")
-    df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa)
+    if lat is not None and lon is not None:
+        st.subheader(f"🗺️ Mapa interactiu: {nom_estacio or 'Ubicació seleccionada'}")
+        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa)
 
-    capa_punts = pdk.Layer(
-        "ScatterplotLayer",
-        data=df_mapa,
-        get_position=["lon", "lat"],
-        get_fill_color="color",
-        get_radius="radi",
-        radius_min_pixels=6,
-        radius_max_pixels=22,
-        pickable=True
-    )
+        capa_punts = pdk.Layer(
+            "ScatterplotLayer",
+            data=df_mapa,
+            get_position=["lon", "lat"],
+            get_fill_color="color",
+            get_radius="radi",
+            radius_min_pixels=6,
+            radius_max_pixels=22,
+            pickable=True
+        )
 
-    st.pydeck_chart(
-        pdk.Deck(
-            layers=[capa_punts],
-            initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
-            tooltip={"text": "{etiqueta}\n{data_obs}"}
-        ),
-        use_container_width=True
-    )
-    st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist (passa el cursor per veure l'espècie)")
+        st.pydeck_chart(
+            pdk.Deck(
+                layers=[capa_punts],
+                initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
+                tooltip={"text": "{etiqueta}\n{data_obs}"}
+            ),
+            use_container_width=True
+        )
+        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist (passa el cursor per veure l'espècie)")
+    else:
+        st.info("📍 Geolocalització en blanc. El sistema llegirà la ubicació directament del vídeo o nom de l'arxiu (o pots activar el GPS al menú esquerre).")
 
     st.divider()
     st.subheader("📹🎙️ Processador de Clips de Càmera (Fototrampeig / Vigilància)")
@@ -224,6 +242,33 @@ with tab1:
                 st.success(f"✅ Processades {len(df_lot)} deteccions correctament!")
                 st.dataframe(df_lot, use_container_width=True)
 
+                # Si el vídeo ha geolocalitzat un punt nou, en mostrem el mapa aquí mateix
+                coords_valides = df_lot[df_lot["lat"] != "N/D"]
+                if not coords_valides.empty and (lat is None or lon is None):
+                    lat_v = float(coords_valides.iloc[0]["lat"])
+                    lon_v = float(coords_valides.iloc[0]["lon"])
+                    est_v = coords_valides.iloc[0]["estacio"]
+                    st.subheader(f"🗺️ Ubicació detectada al vídeo: {est_v} ({lat_v}, {lon_v})")
+                    df_mapa_v = obtenir_observacions_mapa(lat_v, lon_v, radi_km=radi_mapa)
+                    capa_v = pdk.Layer(
+                        "ScatterplotLayer",
+                        data=df_mapa_v,
+                        get_position=["lon", "lat"],
+                        get_fill_color="color",
+                        get_radius="radi",
+                        radius_min_pixels=6,
+                        radius_max_pixels=22,
+                        pickable=True
+                    )
+                    st.pydeck_chart(
+                        pdk.Deck(
+                            layers=[capa_v],
+                            initial_view_state=pdk.ViewState(latitude=lat_v, longitude=lon_v, zoom=12),
+                            tooltip={"text": "{etiqueta}\n{data_obs}"}
+                        ),
+                        use_container_width=True
+                    )
+
     with st.expander("📂 Importar històric des d'un arxiu CSV (o carregar dades de mostra)"):
         arxiu_csv = st.file_uploader("Puja un fitxer CSV amb les columnes del registre", type=["csv"])
         if arxiu_csv is not None:
@@ -273,3 +318,4 @@ with tab2:
             file_name=f"bioguardia_catalunya_{datetime.now().strftime('%Y%m%d')}.csv",
             mime="text/csv"
         )
+
