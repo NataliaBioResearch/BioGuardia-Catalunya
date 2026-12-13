@@ -2,6 +2,7 @@ import re
 import os
 import json
 import math
+import base64
 import ephem
 import gspread
 import imageio_ffmpeg
@@ -19,13 +20,101 @@ BASE_GBIF = "https://gbif.org"
 BASE_INAT = "https://inaturalist.org"
 
 ESPECIES_INVASORES_CAT = {
+    # Mamífers
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
+    "Neogale vison": "Visó americà (Invasora - Alta prioritat)",
+    "Procyon lotor": "Ós rentador (Invasora - Alerta)",
+    "Myocastor coypus": "Coipú (Invasora - Alerta)",
+    "Nasua nasua": "Coatí (Invasora)",
+    "Mustela putorius furo": "Fura (Invasora / Assilvestrada)",
+    "Ammotragus lervia": "Arruí (Invasora)",
+    "Ovis orientalis musimon": "Mufló (Invasora)",
+    "Rattus norvegicus": "Rata comuna (Invasora)",
+    "Rattus rattus": "Rata negra (Invasora)",
+    # Aus
     "Myiopsitta monachus": "Cotorra argentina (Invasora)",
     "Psittacula krameri": "Cotorra de Kramer (Invasora)",
+    "Estrilda astrild": "Bec de corall senegalès (Invasora)",
+    "Estrilda troglodytes": "Bec de corall cuanegre (Invasora)",
+    "Amandava amandava": "Bengali vermell (Invasora)",
+    "Euplectes afer": "Teixidor daurat (Invasora)",
+    "Ploceus melanocephalus": "Teixidor de cap negre (Invasora)",
+    "Leiothrix lutea": "Rossinyol del Japó (Invasora)",
+    "Alopochen aegyptiaca": "Oca del Nil (Invasora)",
+    "Oxyura jamaicensis": "Ànec de Jamaica (Invasora - Alta prioritat)",
+    "Threskiornis aethiopicus": "Ibis sagrat (Invasora)",
+    # Rèptils i Amfibis
     "Trachemys scripta": "Tortuga de Florida (Invasora)",
+    "Pseudemys peninsularis": "Tortuga de península (Invasora)",
+    "Graptemys pseudogeographica": "Tortuga mapa (Invasora)",
+    "Chrysemys picta": "Tortuga pintada (Invasora)",
+    "Lithobates catesbeianus": "Granota toro (Invasora - Alta prioritat)",
+    "Xenopus laevis": "Granota d'ungles africana (Invasora)",
+    # Insectes i Invertebrats
     "Vespa velutina": "Vespa asiàtica (Invasora)",
-    "Procyon lotor": "Ós rentador (Invasora - Alerta)"
+    "Cydalima perspectalis": "Papallona del boix (Invasora)",
+    "Rhynchophorus ferrugineus": "Morrut de les palmeres (Invasora)",
+    "Paysandisia archon": "Papallona de les palmeres (Invasora)",
+    "Aedes albopictus": "Mosquit tigre (Invasora)",
+    "Procambarus clarkii": "Cranc de riu americà (Invasora)",
+    "Pacifastacus leniusculus": "Cranc senyal (Invasora)",
+    "Pomacea maculata": "Cargol poma (Invasora - Alta prioritat)",
+    "Dreissena polymorpha": "Musclo zebrat (Invasora)"
 }
+
+def avaluar_estatus_ecologic(nom_cientific, lat, lon, cataleg_local):
+    """Combina el catàleg legal català amb la consulta en temps real a iNaturalist."""
+    if nom_cientific in ESPECIES_INVASORES_CAT:
+        return f"🚨 {ESPECIES_INVASORES_CAT[nom_cientific]}"
+
+    try:
+        params = {
+            "taxon_name": nom_cientific,
+            "lat": lat,
+            "lng": lon,
+            "radius": 50,
+            "per_page": 1
+        }
+        res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=6).json()
+        resultats = res.get("results", list())
+        if resultats:
+            taxon = resultats[0].get("taxon", dict())
+            if taxon.get("introduced"):
+                return "⚠️ Exòtica / Introduïda (iNaturalist)"
+            if taxon.get("native"):
+                return "✅ Autòctona (iNaturalist)"
+    except Exception:
+        pass
+
+    return "✅ Autòctona" if nom_cientific in cataleg_local else "🆕 Nova cita local"
+
+def extreure_fotograma_base64(bytes_arxiu, segon_exacte):
+    """Extreu 1 fotograma en el segon indicat i el retorna en base64 per a Streamlit."""
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp_in:
+        tmp_in.write(bytes_arxiu)
+        ruta_in = tmp_in.name
+    ruta_img = ruta_in.replace(".mp4", ".jpg")
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+    try:
+        seg = max(0.0, float(segon_exacte))
+        comanda = [
+            ffmpeg_exe, "-y", "-ss", str(seg), "-i", ruta_in,
+            "-frames:v", "1", "-vf", "scale=320:-1", "-q:v", "4",
+            ruta_img
+        ]
+        subprocess.run(comanda, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.exists(ruta_img):
+            with open(ruta_img, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+            return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        pass
+    finally:
+        if os.path.exists(ruta_in):
+            os.remove(ruta_in)
+        if os.path.exists(ruta_img):
+            os.remove(ruta_img)
+    return None
 
 def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp_in:
@@ -33,10 +122,9 @@ def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
         ruta_in = tmp_in.name
 
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-    fragments_bytes = []
+    fragments_bytes = list()
 
     try:
-        # Mantenim resolució original a 2 FPS per llegir bé les lletres de les cantonades
         patro_sortida = ruta_in.replace(".mp4", "_frag_%03d.mp4")
         comanda = [
             ffmpeg_exe, "-y", "-i", ruta_in,
@@ -79,19 +167,20 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
 
     TASCA PRINCIPAL:
     1. SEPARACIÓ DE SEQÜÈNCIES: Detecta cada tall d'escena independent on aparegui o se senti fauna. Si el mateix individu continua durant tot el clip sense talls, registra'l un sol cop; si hi ha un tall d'escena i apareix una nova captació, crea una entrada separada.
-    2. IDENTIFICACIÓ VISUAL I ACÚSTICA: Identifica l'espècie tant per la imatge com pels SONS de la pista d'àudio (cants, vocalitzacions, trepitjades). Indica si la detecció és visual, acústica o ambdues.
+    2. IDENTIFICACIÓ VISUAL I ACÚSTICA: Identifica l'espècie tant per la imatge com pels SONS de la pista d'àudio. Indica el segon exacte ("segon_fotograma") dins del clip on l'animal es veu més nítid.
     3. EXTRACCIÓ FLEXIBLE DE METADADES (OCR EN QUALSEVOL ZONA + NOM D'ARXIU - SENSE INVENTAR):
-       - Escaneja TOTA la pantalla del vídeo (qualsevol cantonada, franja superior, franja inferior o text sobreimprès) ja que la posició canvia segons el model de càmera.
-       - DATA I HORA: Llegeix la marca de temps impresa al vídeo. Converteix la data al format "YYYY-MM-DD" i l'hora a format 24h "HH:MM". Si no n'hi ha al vídeo, posa null. NO t'inventis ni simulis cap data ni hora.
-       - UBICACIÓ / CÀMERA: Cerca qualsevol nom de lloc, municipi, reserva, coordenades GPS o codi de càmera escrit en qualsevol lloc de la pantalla. Si no hi ha ubicació escrita al vídeo, extreu-la del nom de l'arxiu ("{nom_arxiu}") si hi apareix clarament. Si no és enlloc, posa null.
+       - Escaneja TOTA la pantalla del vídeo (qualsevol cantonada o franja).
+       - DATA I HORA: Llegeix la marca de temps impresa al vídeo ("YYYY-MM-DD" i "HH:MM"). Si no n'hi ha, posa null. NO t'inventis res.
+       - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS escrites a la pantalla o al nom de l'arxiu ("{nom_arxiu}"). Si no n'hi ha, posa null.
        - FRANJA LUMÍNICA: Indica sempre la llum observable ("☀️ Dia", "🌑 Nit (infrarojos)" o "🌅 Crepuscle").
 
-    Respon EXCLUSIVAMENT amb una LLISTA JSON vàlida amb aquestes claus exactes per a cada seqüència detectada:
+    Respon EXCLUSIVAMENT amb una LLISTA JSON vàlida amb aquestes claus exactes:
     [
         {{
             "nom_comu": "Nom comú en català",
             "nom_cientific": "Gènere espècie",
             "confianca": "Alta/Mitjana/Baixa",
+            "segon_fotograma": 2.5,
             "data": "YYYY-MM-DD o null",
             "hora": "HH:MM o null",
             "ubicacio": "Ubicació llegida al vídeo o extreta de l'arxiu, o null",
@@ -101,7 +190,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
     ]
     """
 
-    totes_deteccions = []
+    totes_deteccions = list()
 
     if mime_type.startswith("video") and len(bytes_arxiu) > 15 * 1024 * 1024:
         fragments = preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25)
@@ -118,6 +207,8 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
             if isinstance(dades, dict):
                 dades = [dades]
             for item in dades:
+                seg_rel = float(item.get("segon_fotograma") or 1.0)
+                item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, inici + seg_rel)
                 item["notes"] = f"[{inici}s-{fi}s] " + item.get("notes", "")
                 totes_deteccions.append(item)
         return totes_deteccions
@@ -131,19 +222,26 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
         config=types.GenerateContentConfig(response_mime_type="application/json")
     )
     dades = json.loads(resposta.text)
-    return [dades] if isinstance(dades, dict) else dades
+    llista = [dades] if isinstance(dades, dict) else dades
+    for item in llista:
+        if mime_type.startswith("video"):
+            seg_rel = float(item.get("segon_fotograma") or 1.0)
+            item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, seg_rel)
+        elif mime_type.startswith("image"):
+            b64 = base64.b64encode(bytes_arxiu).decode("utf-8")
+            item["fotograma"] = f"data:{mime_type};base64,{b64}"
+        else:
+            item["fotograma"] = None
+    return llista
 
 def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte):
-    """Intenta obtenir coordenades reals si el text conté coordenades GPS o el nom d'un lloc."""
     if not text_ubicacio or str(text_ubicacio).lower() in ("null", "none", ""):
         return lat_defecte, lon_defecte
 
-    # 1. Comprova si hi ha coordenades numèriques (ex: 41.758, 2.928)
     match_coords = re.search(r"(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)", str(text_ubicacio))
     if match_coords:
         return float(match_coords.group(1)), float(match_coords.group(2))
 
-    # 2. Comprova espais naturals de Catalunya (nou bloc)
     INDRETS_NATURALS = {
         "serralada de marina": (41.4830, 2.2660),
         "collserola": (41.4360, 2.0940),
@@ -159,7 +257,6 @@ def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte):
         if clau in text_baix:
             return coords
 
-    # 3. Cerca el nom del municipi a l'API de geocodificació d'Open-Meteo
     try:
         nom_net = re.sub(r"[_-]", " ", str(text_ubicacio)).strip()
         url = "https://open-meteo.com"
@@ -190,10 +287,18 @@ def carregar_dades_globals(ruta_local, columnes):
     if full is not None:
         registres = full.get_all_records()
         if registres:
-            return pd.DataFrame(registres)
+            df = pd.DataFrame(registres)
+            for col in columnes:
+                if col not in df.columns:
+                    df[col] = ""
+            return df[columnes]
         return pd.DataFrame(columns=columnes)
     if os.path.exists(ruta_local):
-        return pd.read_csv(ruta_local)
+        df = pd.read_csv(ruta_local)
+        for col in columnes:
+            if col not in df.columns:
+                df[col] = ""
+        return df[columnes]
     return pd.DataFrame(columns=columnes)
 
 def desar_dades_globals(df_nou, ruta_local, columnes):
@@ -204,7 +309,7 @@ def desar_dades_globals(df_nou, ruta_local, columnes):
     full = connectar_google_sheets()
     if full is not None:
         full.clear()
-        df_net = df_combinat.fillna("")
+        df_net = df_combinat.drop(columns=["fotograma"], errors="ignore").fillna("")
         dades_llista = [df_net.columns.values.tolist()] + df_net.values.tolist()
         full.update(dades_llista)
     else:
@@ -214,19 +319,19 @@ def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15):
     params = {"lat": lat, "lng": lon, "radius": radi_km, "per_page": max_especies}
     try:
         res = requests.get(f"{BASE_INAT}/observations/species_counts", params=params, timeout=10).json()
-        cataleg = {}
-        for item in res.get("results", []):
-            taxon = item.get("taxon", {})
+        cataleg = dict()
+        for item in res.get("results", list()):
+            taxon = item.get("taxon", dict())
             nom_cien = taxon.get("name")
             nom_comu = taxon.get("preferred_common_name") or nom_cien
             if nom_cien:
                 cataleg[nom_cien] = {"nom_comu": nom_comu, "observacions_zona": item.get("count", 0)}
         return cataleg
     except Exception:
-        return {}
+        return dict()
 
 def obtenir_meteo_horaria(lat, lon, data_str=None):
-    """Consulta la meteorologia històrica si hi ha data real, o l'actual si no n'hi ha."""
+    """Consulta la meteorologia històrica real (archive-api) o la previsió d'avui."""
     try:
         if data_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_str)):
             url = "https://open-meteo.com"
@@ -270,7 +375,7 @@ def obtenir_fenologia(nom_cientific, lat, lon, mes_actual=None):
         mes_actual = datetime.now().month
     params = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "date_field": "observed", "interval": "month_of_year"}
     try:
-        dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params, timeout=8).json().get("results", {}).get("month_of_year", {})
+        dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params, timeout=8).json().get("results", dict()).get("month_of_year", dict())
         total = sum(int(v) for v in dades.values())
         pct = round((int(dades.get(str(mes_actual), 0)) / total * 100), 2) if total > 0 else 0
         if total < 10:
@@ -297,10 +402,10 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
     }]
     try:
         res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=10).json()
-        for item in res.get("results", []):
-            coords = item.get("geojson", {}).get("coordinates")
+        for item in res.get("results", list()):
+            coords = item.get("geojson", dict()).get("coordinates")
             if coords and len(coords) == 2:
-                taxon = item.get("taxon") or {}
+                taxon = item.get("taxon") or dict()
                 nom = taxon.get("preferred_common_name") or taxon.get("name") or "Espècie no identificada"
                 cientific = taxon.get("name") or ""
                 data_obs = item.get("observed_on") or "Data desconeguda"
@@ -316,6 +421,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40):
     except Exception:
         pass
     return pd.DataFrame(punts)
+
 def extreure_data_hora_clip(nom_arxiu):
     patro = re.search(r"(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[\s_-]?(\d{2})[:-]?(\d{2})", nom_arxiu)
     if patro:
