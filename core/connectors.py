@@ -4,10 +4,12 @@ import json
 import math
 import ephem
 import gspread
+import imageio_ffmpeg
 import requests
 import tempfile
 import pandas as pd
 import streamlit as st
+import subprocess
 from datetime import datetime
 from google import genai
 from google.genai import types
@@ -31,34 +33,36 @@ def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
         tmp_in.write(bytes_arxiu)
         ruta_in = tmp_in.name
 
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     fragments_bytes = []
+
     try:
-        clip = VideoFileClip(ruta_in)
-        durada_total = clip.duration
+        # Dividim el vídeo directament amb ffmpeg mantenint la resolució original a 2 FPS
+        patro_sortida = ruta_in.replace(".mp4", "_frag_%03d.mp4")
+        comanda = [
+            ffmpeg_exe, "-y", "-i", ruta_in,
+            "-c:v", "libx264", "-crf", "22", "-preset", "fast",
+            "-vf", "fps=2",
+            "-c:a", "aac",
+            "-f", "segment", "-segment_time", str(durada_fragment),
+            "-reset_timestamps", "1",
+            patro_sortida
+        ]
+        subprocess.run(comanda, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        for inici in range(0, int(durada_total), durada_fragment):
-            fi = min(inici + durada_fragment, durada_total)
-            subclip = clip.subclip(inici, fi)
-            ruta_frag = ruta_in.replace(".mp4", f"_frag_{inici}.mp4")
+        # Recollim tots els fragments generats ordenats
+        directori = os.path.dirname(ruta_in)
+        prefix = os.path.basename(ruta_in).replace(".mp4", "_frag_")
+        fitxers_frag = sorted([f for f in os.listdir(directori) if f.startswith(prefix)])
 
-            # Mantenim el 100% de la resolució original (HD/4K) a 2 FPS per nitidesa entomològica
-            subclip.write_videofile(
-                ruta_frag,
-                fps=2,
-                codec="libx264",
-                audio_codec="aac",
-                preset="fast",
-                ffmpeg_params=["-crf", "22"]
-            )
-            subclip.close()
-
-            with open(ruta_frag, "rb") as f:
+        for idx, nom_f in enumerate(fitxers_frag):
+            ruta_f = os.path.join(directori, nom_f)
+            inici = idx * durada_fragment
+            fi = inici + durada_fragment
+            with open(ruta_f, "rb") as f:
                 fragments_bytes.append((inici, fi, f.read()))
+            os.remove(ruta_f)
 
-            if os.path.exists(ruta_frag):
-                os.remove(ruta_frag)
-
-        clip.close()
         return fragments_bytes
     finally:
         if os.path.exists(ruta_in):
