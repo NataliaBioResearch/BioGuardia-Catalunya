@@ -163,7 +163,7 @@ def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
             os.remove(ruta_in)
 
 def cridar_gemini_segur(client, continguts, config):
-    models_disponibles = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"]
+    models_disponibles = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
     for intent in range(3):
         model_actual = models_disponibles[intent % len(models_disponibles)]
         try:
