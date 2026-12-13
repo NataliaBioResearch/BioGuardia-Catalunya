@@ -48,8 +48,7 @@ def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
                 codec="libx264",
                 audio_codec="aac",
                 preset="fast",
-                ffmpeg_params=["-crf", "22"],
-                logger=None
+                ffmpeg_params=["-crf", "22"]
             )
             subclip.close()
 
