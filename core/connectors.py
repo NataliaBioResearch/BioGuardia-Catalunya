@@ -155,7 +155,7 @@ def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
         if os.path.exists(ruta_in):
             os.remove(ruta_in)
 
-    def cridar_gemini_segur(client, continguts, config):
+def cridar_gemini_segur(client, continguts, config):
     models_disponibles = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"]
     for intent in range(3):
         model_actual = models_disponibles[intent % len(models_disponibles)]
@@ -209,18 +209,16 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
     """
 
     totes_deteccions = list()
+    config_json = types.GenerateContentConfig(response_mime_type="application/json")
 
     if mime_type.startswith("video") and len(bytes_arxiu) > 15 * 1024 * 1024:
         fragments = preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25)
         for inici, fi, frag_bytes in fragments:
-            resposta = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=[
-                    types.Part.from_bytes(data=frag_bytes, mime_type="video/mp4"),
-                    f"{prompt}\n(Tram del segon {inici} al {fi} del vídeo original)"
-                ],
-                config=types.GenerateContentConfig(response_mime_type="application/json")
-            )
+            continguts_frag = [
+                types.Part.from_bytes(data=frag_bytes, mime_type="video/mp4"),
+                f"{prompt}\n(Tram del segon {inici} al {fi} del vídeo original)"
+            ]
+            resposta = cridar_gemini_segur(client, continguts_frag, config_json)
             dades = json.loads(resposta.text)
             if isinstance(dades, dict):
                 dades = [dades]
@@ -231,14 +229,11 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu=""):
                 totes_deteccions.append(item)
         return totes_deteccions
 
-    resposta = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=[
-            types.Part.from_bytes(data=bytes_arxiu, mime_type=mime_type),
-            prompt
-        ],
-        config=types.GenerateContentConfig(response_mime_type="application/json")
-    )
+    continguts_curt = [
+        types.Part.from_bytes(data=bytes_arxiu, mime_type=mime_type),
+        prompt
+    ]
+    resposta = cridar_gemini_segur(client, continguts_curt, config_json)
     dades = json.loads(resposta.text)
     llista = [dades] if isinstance(dades, dict) else dades
     for item in llista:
