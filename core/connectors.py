@@ -37,6 +37,33 @@ def crear_url(subdomini, domini, ruta=""):
 BASE_GBIF = crear_url("api", "gbif.org", "/v1")
 BASE_INAT = crear_url("api", "inaturalist.org", "/v1")
 
+NOMS_CATALANS_NORMALITZATS = {
+    "Genetta genetta": "Geneta",
+    "Columba palumbus": "Tudó",
+    "Martes foina": "Fagina",
+    "Meles meles": "Teixó",
+    "Capreolus capreolus": "Cabirol",
+    "Sus scrofa": "Senglar",
+    "Vulpes vulpes": "Guineu",
+    "Oryctolagus cuniculus": "Conill de bosc",
+    "Garrulus glandarius": "Gaig",
+    "Turdus merula": "Merla",
+    "Erithacus rubecula": "Pit-roig",
+    "Parus major": "Mallerenga carbonera",
+    "Cyanistes caeruleus": "Mallerenga blava",
+    "Mustela nivalis": "Mostela",
+    "Sciurus vulgaris": "Esquirol",
+    "Erinaceus europaeus": "Eriçó comú",
+    "Atelerix algirus": "Eriçó clar",
+    "Pipistrellus pipistrellus": "Ratpenat comú"
+}
+
+ESPECIES_AUTOCTONES_CAT = {
+    "Genetta genetta", "Columba palumbus", "Martes foina", "Meles meles",
+    "Capreolus capreolus", "Sus scrofa", "Vulpes vulpes", "Oryctolagus cuniculus",
+    "Garrulus glandarius", "Turdus merula", "Sciurus vulgaris", "Mustela nivalis"
+}
+
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
     "Neogale vison": "Visó americà (Invasora - Alta prioritat)",
@@ -88,6 +115,27 @@ ESPECIES_DOMESTIQUES = {
     "Gallus gallus domesticus": "Gallina domèstica"
 }
 
+def normalitzar_nom_catala(nom_comu, nom_cientific):
+    """Corregeix errades ortogràfiques menors i aplica la nomenclatura oficial catalana."""
+    if nom_cientific in NOMS_CATALANS_NORMALITZATS:
+        return NOMS_CATALANS_NORMALITZATS[nom_cientific]
+    if nom_comu:
+        return str(nom_comu).strip().capitalize()
+    return "Desconeguda"
+
+def obtenir_gbif_taxon_key(nom_cientific, mode_online=True):
+    """Obté l'identificador taxonòmic oficial del GBIF Backbone (interoperabilitat BDBC/CSIC)."""
+    if not mode_online or not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda", "homo sapiens"):
+        return "N/D"
+    try:
+        res = requests.get(f"{BASE_GBIF}/species/match", params={"name": nom_cientific}, timeout=5).json()
+        usage_key = res.get("usageKey")
+        if usage_key:
+            return f"GBIF:{usage_key}"
+    except Exception:
+        pass
+    return "N/D"
+
 def convertir_local_a_utc(data_str, hora_str, fus_origen="Europe/Madrid"):
     """Converteix data i hora locals (amb horari d'estiu/hivern) a temps universal UTC."""
     if not data_str or not hora_str:
@@ -111,7 +159,8 @@ def classificar_origen_i_migracio(nom_cientific, lat, lon, cataleg_local, mes_ac
     if nom_cientific in ESPECIES_INVASORES_CAT:
         return f"🚨 Invasora ({ESPECIES_INVASORES_CAT[nom_cientific]})", "⚠️ Espècie exòtica invasora"
 
-    estat_origen = "✅ Autòctona" if nom_cientific in cataleg_local else "🆕 Nova cita local"
+    es_autoctona_cat = (nom_cientific in ESPECIES_AUTOCTONES_CAT) or (nom_cientific in cataleg_local)
+    estat_origen = "✅ Autòctona" if es_autoctona_cat else "🆕 Nova cita local"
     estat_feno = "⚪ Sense dades fenològiques"
 
     if not mode_online:
@@ -121,14 +170,15 @@ def classificar_origen_i_migracio(nom_cientific, lat, lon, cataleg_local, mes_ac
         mes_actual = datetime.now().month
 
     try:
-        params_obs = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "per_page": 1}
-        res_obs = requests.get(f"{BASE_INAT}/observations", params=params_obs, timeout=6).json()
-        if res_obs.get("results"):
-            taxon = res_obs["results"][0].get("taxon", dict())
-            if taxon.get("introduced"):
-                estat_origen = "⚠️ Exòtica / Introduïda"
-            elif taxon.get("native"):
-                estat_origen = "✅ Autòctona"
+        if not es_autoctona_cat:
+            params_obs = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "per_page": 1}
+            res_obs = requests.get(f"{BASE_INAT}/observations", params=params_obs, timeout=6).json()
+            if res_obs.get("results"):
+                taxon = res_obs["results"][0].get("taxon", dict())
+                if taxon.get("introduced"):
+                    estat_origen = "⚠️ Exòtica / Introduïda"
+                elif taxon.get("native"):
+                    estat_origen = "✅ Autòctona"
 
         params_hist = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "date_field": "observed", "interval": "month_of_year"}
         dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params_hist, timeout=8).json().get("results", dict()).get("month_of_year", dict())
@@ -717,7 +767,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
         "lon": float(lon),
         "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
-        "color": list((255, 75, 75)),
+        "color":,
         "radi": 250
     }]
     if not mode_online:
@@ -744,7 +794,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color": list((46, 139, 87)),
+                    "color":,
                     "radi": 110
                 })
     except Exception:
