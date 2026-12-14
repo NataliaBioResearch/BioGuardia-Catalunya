@@ -63,7 +63,7 @@ L'aplicació s'ha desenvolupat de forma modular (app.py i core/connectors.py) i 
 • Filtratge anti-soroll i agrupació d'esdeveniments (Event Grouping): Descarta fragments buits de vent/pluja i fusiona aparicions consecutives de la mateixa espècie en fragments adjacents.
 • Discriminació multi-espècie simultània: Si en un mateix pla apareix un mamífer i de fons canta un ocell, el sistema genera dos registres independents vinculats per coetanietat (< 60 min).
 • Validació Experta (Human-in-the-loop) i Exportació Científica: Taula interactiva editable per a biòlegs i exportació directa a Excel (.xlsx) i Darwin Core (GBIF).
-[INSERIR AQUÍ CAPTURA 1: Pestanya 1 de BioGuardia Catalunya mostrant el resultat del processament del vídeo de Serralada de Marina amb els fotogrames, l'ona sonora, l'entorn OSM i les alertes]
+![Figura 1. Deteccions multimodals, fotogrames, ona sonora i alertes a la Pestanya 1](img/captura_app_deteccions.png)
 
 3.2 Resultats Experimentals: Baselines vs. Transformer Multimodal
 
@@ -78,11 +78,12 @@ Model Principal: Transformer Multimodal
 	91,7%	0,917	0,917	0,917	0,889
 
 L'increment de +50,0 punts percentuals d'Accuracy respecte a la CNN clàssica s'explica per tres factors: (1) la capacitat de reconèixer espècies únicament pel cant (Merla), (2) l'eliminació correcta de seqüències de soroll ambiental i (3) la comprensió de la morfologia i el moviment en visió nocturna infraroja.
+![Figura 2. Comparativa d'Accuracy i Matrius de Confusió (Baseline CNN vs. Transformer Multimodal)](img/captura_notebook_metrics.png)
 
 3.3 Validació Creuada del Model Predictiu Bioclimàtic
 
 En l'avaluació mitjançant Stratified 5-Fold Cross-Validation per predir l'activitat de fauna segons variables ambientals (hora_utc, temp_c, humitat_%), el Random Forest i la Xarxa Neuronal (MLP) han assolit un F₁-score mitjà superior a 0,88, confirmant la forta estacionalitat i especialització circadiana de les espècies estudiades.
-[INSERIR AQUÍ CAPTURA 2: Gràfica de la Matriu de Confusió del Jupyter Notebook i Pestanya 2 de l'app amb les corbes bioclimàtiques]
+![Figura 3. Corbes d'activitat bioclimàtica i evolució poblacional a la Pestanya 2](img/captura_app_bioclima.png)
 
 4. Anàlisi Crítica, Limitacions i Pròxims Passos (Criteri 4 — 2,0 punts)
 
