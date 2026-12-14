@@ -479,11 +479,13 @@ with tab2:
         st.markdown("#### 🧑‍🔬 Taula de Revisió i Validació Experta (Editable)")
         st.caption("Pots modificar l'estat de **Validació Experta**, corregir l'espècie o l'estat sanitari i desar els canvis.")
         df_editat = st.data_editor(
-            df_filtrat,
-            column_config=CONFIG_TAULA,
-            use_container_width=True,
-            key="editor_validacio"
-        )
+              CONFIG_EDITOR = {k: v for k, v in CONFIG_TAULA.items() if k != "fotograma"}
+        df_editat = st.data_editor(
+          df_filtrat.drop(columns=["fotograma"], errors="ignore"),
+          column_config=CONFIG_EDITOR,
+          use_container_width=True,
+          key="editor_validacio"
+      )
 
         if st.button("💾 Desar canvis de validació"):
             df_g.update(df_editat)
