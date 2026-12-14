@@ -478,14 +478,19 @@ with tab2:
         st.divider()
         st.markdown("#### 🧑‍🔬 Taula de Revisió i Validació Experta (Editable)")
         st.caption("Pots modificar l'estat de **Validació Experta**, corregir l'espècie o l'estat sanitari i desar els canvis.")
+                st.divider()
+        st.markdown("#### 🧑‍🔬 Taula de Revisió i Validació Experta (Editable)")
+        st.caption("Pots modificar l'estat de **Validació Experta**, corregir l'espècie o l'estat sanitari i desar els canvis.")
+
+        CONFIG_EDITOR = {k: v for k, v in CONFIG_TAULA.items() if k != "fotograma"}
+        df_per_editar = df_filtrat.drop(columns=["fotograma"], errors="ignore")
+
         df_editat = st.data_editor(
-              CONFIG_EDITOR = {k: v for k, v in CONFIG_TAULA.items() if k != "fotograma"}
-        df_editat = st.data_editor(
-          df_filtrat.drop(columns=["fotograma"], errors="ignore"),
-          column_config=CONFIG_EDITOR,
-          use_container_width=True,
-          key="editor_validacio"
-      )
+            df_per_editar,
+            column_config=CONFIG_EDITOR,
+            use_container_width=True,
+            key="editor_validacio"
+        )
 
         if st.button("💾 Desar canvis de validació"):
             df_g.update(df_editat)
@@ -494,11 +499,10 @@ with tab2:
 
         st.divider()
         st.markdown("#### 📤 Exportació de Dades i Estàndards Científics")
-        df_export = df_editat.drop(columns=["fotograma"], errors="ignore")
         col_d1, col_d2, col_d3 = st.columns(3)
 
         with col_d1:
-            csv_desc = df_export.to_csv(index=False).encode("utf-8")
+            csv_desc = df_editat.to_csv(index=False).encode("utf-8")
             st.download_button(
                 label="⬇️ Descarregar CSV Complet",
                 data=csv_desc,
@@ -510,7 +514,7 @@ with tab2:
         with col_d2:
             buffer_excel = io.BytesIO()
             with pd.ExcelWriter(buffer_excel, engine="openpyxl") as writer:
-                df_export.to_excel(writer, index=False, sheet_name="Registre_Fauna")
+                df_editat.to_excel(writer, index=False, sheet_name="Registre_Fauna")
             st.download_button(
                 label="📊 Descarregar Excel (.xlsx)",
                 data=buffer_excel.getvalue(),
@@ -520,7 +524,7 @@ with tab2:
             )
 
         with col_d3:
-            df_dwc = convertir_a_darwin_core(df_export)
+            df_dwc = convertir_a_darwin_core(df_editat)
             dwc_csv = df_dwc.to_csv(index=False).encode("utf-8")
             st.download_button(
                 label="🌍 Exportar Darwin Core (GBIF)",
@@ -529,3 +533,4 @@ with tab2:
                 mime="text/csv",
                 use_container_width=True
             )
+
