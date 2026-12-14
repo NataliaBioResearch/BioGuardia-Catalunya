@@ -562,7 +562,7 @@ def obtenir_meteo_horaria(lat, lon, data_str=None, mode_online=True):
         return None, "Mode Offline actiu (sense consulta meteorològica)"
     try:
         if data_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_str)):
-            url = "https://" + "https://open-meteo.com" + "/v1/archive"
+            url = "https://" + "open-meteo.com" + "/v1/archive"
             params = {
                 "latitude": lat,
                 "longitude": lon,
