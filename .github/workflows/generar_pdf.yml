@@ -1,0 +1,27 @@
+name: Generar Report PDF
+on:
+  push:
+    paths:
+      - 'docs/report.md'
+      - 'docs/estil_pdf.css'
+      - 'docs/img/**'
+permissions:
+  contents: write
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Convertir Markdown + CSS a PDF
+        uses: baileyjm02/markdown-to-pdf@v1
+        with:
+          input_path: docs/report.md
+          output_dir: docs
+          stylesheet: docs/estil_pdf.css
+      - name: Desar PDF generat al repositori
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add docs/*.pdf
+          git commit -m "Actualitza Report PDF automàticament" || exit 0
+          git push
