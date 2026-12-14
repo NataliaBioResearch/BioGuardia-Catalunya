@@ -478,9 +478,6 @@ with tab2:
         st.divider()
         st.markdown("#### 🧑‍🔬 Taula de Revisió i Validació Experta (Editable)")
         st.caption("Pots modificar l'estat de **Validació Experta**, corregir l'espècie o l'estat sanitari i desar els canvis.")
-                st.divider()
-        st.markdown("#### 🧑‍🔬 Taula de Revisió i Validació Experta (Editable)")
-        st.caption("Pots modificar l'estat de **Validació Experta**, corregir l'espècie o l'estat sanitari i desar els canvis.")
 
         CONFIG_EDITOR = {k: v for k, v in CONFIG_TAULA.items() if k != "fotograma"}
         df_per_editar = df_filtrat.drop(columns=["fotograma"], errors="ignore")
