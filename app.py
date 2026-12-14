@@ -1,5 +1,6 @@
 import io
 import os
+import math
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
@@ -7,20 +8,26 @@ from datetime import datetime
 from streamlit_geolocation import streamlit_geolocation
 from core.connectors import (
     extreure_data_hora_clip,
+    convertir_local_a_utc,
     identificar_especie_ia,
     geolocalitzar_ubicacio,
-    avaluar_estatus_ecologic,
+    classificar_origen_i_migracio,
     obtenir_info_taxon_uicn,
+    analitzar_entorn_osm,
     avaluar_qualitat_prova,
     analitzar_coetanietat,
+    analitzar_evolucio_i_canvis,
+    importar_i_fusionar_externs,
+    generar_alertes_avançades,
+    predir_activitat_fauna,
     convertir_a_darwin_core,
     connectar_google_sheets,
     carregar_dades_globals,
     desar_dades_globals,
     descobrir_biodiversitat_local,
     obtenir_meteo_horaria,
+    interpretar_codi_wmo,
     calcular_astronomia,
-    obtenir_fenologia,
     obtenir_observacions_mapa
 )
 
@@ -47,8 +54,8 @@ st.markdown("""
     }
 </style>
 <div class="hero-box">
-    <h1>🌿 BioGuardia Catalunya · Monitoratge Intel·ligent de Biodiversitat</h1>
-    <p>Anàlisi multimodal (vídeo, àudio i OCR), etologia i sanitat animal, Mode Dual Online/Offline, privacitat RGPD i estàndard Darwin Core.</p>
+    <h1>🌿 BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat</h1>
+    <p>Anàlisi multimodal (Òptica, IR, Tèrmica, Bioacústica i Radiofreqüència), UTC, Etologia, Entorn OSM, Mode Dual i Darwin Core.</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -56,20 +63,18 @@ os.makedirs("data/registre_global", exist_ok=True)
 RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 
 COLUMNES = [
-    "fotograma", "validacio", "qualitat_prova", "estacio", "lat", "lon", "data", "hora",
-    "sensor", "grup_taxonomic", "especie", "nom_cientific", "confianca_ia",
-    "estat_ecologic", "estat_uicn", "accio", "agrupacio", "edat_sexe", "estat_sanitari",
-    "coetani_cronograma", "fenologia", "llum", "lluna_%", "temp_c", "humitat_%",
-    "pluja_mm", "vent_kmh", "pressio_hpa", "notes"
+    "fotograma", "validacio", "qualitat_prova", "estacio", "lat", "lon",
+    "risc_territorial", "data_utc", "hora_utc", "sensor", "grup_taxonomic",
+    "especie", "nom_cientific", "individu_id", "confianca_ia", "estat_ecologic",
+    "estat_uicn", "accio", "agrupacio", "edat_sexe", "estat_sanitari",
+    "coetani_cronograma", "fenologia", "llum", "lluna_%", "fenomen_meteo",
+    "temp_c", "humitat_%", "pluja_mm", "vent_kmh", "pressio_hpa", "notes"
 ]
 
 CONFIG_TAULA = {
-    "fotograma": st.column_config.ImageColumn("Fotograma", help="Captura anonimitzada (RGPD) o ona sonora"),
-    "validacio": st.column_config.SelectboxColumn(
-        "Validació Experta",
-        options=["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"],
-        required=True
-    ),
+    "fotograma": st.column_config.ImageColumn("Fotograma", help="Captura anonimitzada (RGPD) o ona sonora/senyal"),
+    "data_utc": st.column_config.TextColumn("Data (UTC)"),
+    "hora_utc": st.column_config.TextColumn("Hora (UTC)"),
     "temp_c": st.column_config.TextColumn("Temp (°C)"),
     "humitat_%": st.column_config.TextColumn("Humitat (%)"),
     "pluja_mm": st.column_config.TextColumn("Pluja (mm)"),
@@ -88,13 +93,34 @@ if "ultim_lot" not in st.session_state:
     st.session_state.ultim_lot = None
 if "avisos_meteo" not in st.session_state:
     st.session_state.avisos_meteo = list()
+if "soroll_descartat" not in st.session_state:
+    st.session_state.soroll_descartat = 0
 
 def netejar_valor(val):
     if val is None or str(val).strip().lower() in ("null", "none", ""):
         return None
     return str(val).strip()
 
-def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name, radi_km, mode_online=True):
+def calcular_estacio_i_dia(data_str):
+    try:
+        dt = datetime.strptime(str(data_str), "%Y-%m-%d")
+        dies_cat = ["Dilluns", "Dimarts", "Dimecres", "Dijous", "Divendres", "Dissabte", "Diumenge"]
+        dia_nom = dies_cat[dt.weekday()]
+        tipus_dia = "Cap de setmana" if dt.weekday() >= 5 else "Entre setmana"
+        mes_dia = (dt.month, dt.day)
+        if (3, 20) <= mes_dia < (6, 21):
+            estacio_any = "🌸 Primavera"
+        elif (6, 21) <= mes_dia < (9, 23):
+            estacio_any = "☀️ Estiu"
+        elif (9, 23) <= mes_dia < (12, 21):
+            estacio_any = "🍂 Tardor"
+        else:
+            estacio_any = "❄️ Hivern"
+        return estacio_any, dia_nom, tipus_dia
+    except Exception:
+        return "Desconeguda", "Desconegut", "Desconegut"
+
+def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name, radi_km, mode_online=True, fus_origen="Europe/Madrid"):
     ubicacio_neta = netejar_valor(det_dict.get("ubicacio"))
     estacio_barra = netejar_valor(estacio_def)
 
@@ -109,39 +135,48 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
         lat_final, lon_final = lat_def, lon_def
 
     te_coords = (lat_final is not None and lon_final is not None)
-    data_neta = netejar_valor(det_dict.get("data"))
-    hora_neta = netejar_valor(det_dict.get("hora"))
+    data_raw = netejar_valor(det_dict.get("data"))
+    hora_raw = netejar_valor(det_dict.get("hora"))
+
+    if data_raw and hora_raw:
+        if fus_origen == "UTC":
+            data_utc, hora_utc = data_raw, hora_raw
+        else:
+            data_utc, hora_utc = convertir_local_a_utc(data_raw, hora_raw, fus_origen=fus_origen)
+    else:
+        data_utc, hora_utc = data_raw, hora_raw
 
     temp_c = None
     humitat = None
     pluja = None
     vent = None
     pressio = None
+    fenomen_meteo = "⚪ N/D"
     lluna_pct = None
     llum_final = det_dict.get("franja_llum") or "⚪ Desconeguda"
     mes_obs = None
 
-    if data_neta:
+    if data_utc:
         try:
-            mes_obs = int(data_neta.split("-")[1])
+            mes_obs = int(data_utc.split("-")[1])
         except Exception:
             mes_obs = None
 
-    if te_coords and data_neta and hora_neta:
+    if te_coords and data_utc and hora_utc:
         try:
-            astro = calcular_astronomia(lat_final, lon_final, f"{data_neta} {hora_neta}:00")
+            astro = calcular_astronomia(lat_final, lon_final, f"{data_utc} {hora_utc}:00")
             llum_final = astro["estat_llum_solar"]
             lluna_pct = astro["lluna_il_luminacio_%"]
         except Exception:
             pass
 
-        df_meteo, err_meteo = obtenir_meteo_horaria(lat_final, lon_final, data_str=data_neta, mode_online=mode_online)
+        df_meteo, err_meteo = obtenir_meteo_horaria(lat_final, lon_final, data_utc_str=data_utc, mode_online=mode_online)
         if err_meteo and err_meteo not in st.session_state.avisos_meteo:
             st.session_state.avisos_meteo.append(err_meteo)
 
         if df_meteo is not None:
             try:
-                h_num = max(0, min(23, int(hora_neta.split(":")[0])))
+                h_num = max(0, min(23, int(hora_utc.split(":")[0])))
                 if h_num in df_meteo.index:
                     meteo = df_meteo.loc[h_num]
                     temp_c = round(float(meteo["temperature_2m"]), 1)
@@ -149,6 +184,9 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
                     pluja = round(float(meteo["precipitation"]), 1)
                     vent = round(float(meteo["wind_speed_10m"]), 1)
                     pressio = int(round(float(meteo["surface_pressure"])))
+                    vis_m = meteo.get("visibility", 10000)
+                    codi_wmo = meteo.get("weather_code", 0)
+                    fenomen_meteo = interpretar_codi_wmo(codi_wmo, vis_m)
             except Exception:
                 pass
 
@@ -156,21 +194,20 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
     nom_cien = det_dict.get("nom_cientific", "Desconeguda")
     confianca = det_dict.get("confianca", "Mitjana")
     notes_raw = det_dict.get("notes", "")
-    es_audio = ("acústica" in notes_raw.lower() and "visual" not in notes_raw.lower()) or ("Ecosó" in sensor)
+    es_audio = ("acústica" in notes_raw.lower() and "visual" not in notes_raw.lower()) or ("Ecosó" in sensor) or ("Radiofreqüència" in sensor)
 
     grup_tax, estat_uicn = obtenir_info_taxon_uicn(nom_cien, mode_online=mode_online)
+    risc_osm = analitzar_entorn_osm(lat_final, lon_final, mode_online=mode_online) if te_coords else "⚪ Sense coordenades"
 
     if te_coords:
         cataleg = descobrir_biodiversitat_local(lat_final, lon_final, radi_km=radi_km, mode_online=mode_online)
-        feno = obtenir_fenologia(nom_cien, lat_final, lon_final, mes_actual=mes_obs, mode_online=mode_online)
-        estat_eco = avaluar_estatus_ecologic(nom_cien, lat_final, lon_final, cataleg, mode_online=mode_online)
+        estat_eco, feno = classificar_origen_i_migracio(nom_cien, lat_final, lon_final, cataleg, mes_actual=mes_obs, mode_online=mode_online)
     else:
-        feno = obtenir_fenologia(nom_cien, 41.8, 1.5, mes_actual=mes_obs, mode_online=mode_online)
-        estat_eco = avaluar_estatus_ecologic(nom_cien, 41.8, 1.5, dict(), mode_online=mode_online)
+        estat_eco, feno = classificar_origen_i_migracio(nom_cien, 41.8, 1.5, dict(), mes_actual=mes_obs, mode_online=mode_online)
 
     qualitat = avaluar_qualitat_prova(
         confianca=confianca,
-        te_data=bool(data_neta and hora_neta),
+        te_data=bool(data_utc and hora_utc),
         te_ubicacio=(estacio_final != "Sense ubicació"),
         es_audio=es_audio
     )
@@ -182,12 +219,14 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
         "estacio": estacio_final,
         "lat": round(float(lat_final), 5) if te_coords else "N/D",
         "lon": round(float(lon_final), 5) if te_coords else "N/D",
-        "data": data_neta if data_neta else "Sense data",
-        "hora": hora_neta if hora_neta else "Sense hora",
+        "risc_territorial": risc_osm,
+        "data_utc": data_utc if data_utc else "Sense data",
+        "hora_utc": hora_utc if hora_utc else "Sense hora",
         "sensor": sensor,
         "grup_taxonomic": grup_tax,
         "especie": nom_comu,
         "nom_cientific": nom_cien,
+        "individu_id": netejar_valor(det_dict.get("individu_id")) or "Sense ID",
         "confianca_ia": confianca,
         "estat_ecologic": estat_eco,
         "estat_uicn": estat_uicn,
@@ -199,6 +238,7 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
         "fenologia": feno,
         "llum": llum_final,
         "lluna_%": lluna_pct if lluna_pct is not None else "N/D",
+        "fenomen_meteo": fenomen_meteo,
         "temp_c": temp_c if temp_c is not None else "N/D",
         "humitat_%": humitat if humitat is not None else "N/D",
         "pluja_mm": pluja if pluja is not None else "N/D",
@@ -210,7 +250,7 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
     return fila
 
 with st.sidebar:
-    st.title("⚙️ Mode d'Operació")
+    st.title("⚙️ Mode i Sensors")
     mode_execucio = st.radio(
         "Connectivitat i motor IA:",
         options=["🌐 Online (Multimodal + APIs)", "📴 Offline / Edge (CNN Local)"],
@@ -218,6 +258,23 @@ with st.sidebar:
         help="El Mode Offline executa una xarxa neuronal local (MobileNetV3) sense internet."
     )
     mode_online = mode_execucio.startswith("🌐")
+
+    tipus_sensor = st.selectbox(
+        "Modalitat de Sensor / Font:",
+        options=[
+            "📷 Càmera Òptica / Infrarojos",
+            "🌡️ Càmera Tèrmica (Infraroig llunyà)",
+            "📡 Radiofreqüència / Telemetria (VHF-GPS)",
+            "🎙️ Ecosó / Gravadora Bioacústica"
+        ]
+    )
+
+    fus_origen = st.selectbox(
+        "Fus horari de la càmera (es convertirà a UTC):",
+        options=["Europe/Madrid", "UTC", "Atlantic/Canary"],
+        index=0,
+        help="Converteix l'hora impresa a la càmera a UTC per evitar canvis d'horari d'estiu/hivern."
+    )
 
     st.divider()
     st.title("📍 Geolocalització")
@@ -247,7 +304,11 @@ with st.sidebar:
     else:
         st.caption("💾 Base de dades: **CSV Local**")
 
-tab1, tab2 = st.tabs(["🤖 1. Càmera / Captura IA i Mapa", "📊 2. Base de Dades, Validació i Darwin Core"])
+tab1, tab2, tab3 = st.tabs([
+    "🤖 1. Càmera / Sensors IA i Mapa",
+    "📊 2. Tendències, Evolució i Darwin Core",
+    "🧪 3. Benchmark ML i Avaluació (Rúbrica)"
+])
 
 with tab1:
     if lat is not None and lon is not None:
@@ -278,42 +339,41 @@ with tab1:
         st.info("📍 Geolocalització en blanc. El sistema llegirà la ubicació directament del vídeo o nom de l'arxiu (o pots activar el GPS al menú esquerre).")
 
     st.divider()
-    st.subheader("📹🎙️ Processador de Clips de Càmera (Fototrampeig / Vigilància)")
-    st.write("Arrossega els retalls de vídeo (`.mp4`, `.mov`), àudio (`.wav`, `.mp3`) o imatges. El sistema aplica difuminat RGPD, separa seqüències, extreu etologia/estat sanitari i creua metadades.")
+    st.subheader("📹🎙️ Processador Multi-Sensor (Anti-Soroll + UTC + Etologia)")
+    st.write("Arrossega clips de càmera, tèrmica, àudio o registres de radiofreqüència. El sistema descarta el soroll ambiental, separa espècies simultànies, anonimitza persones (RGPD) i estandarditza a UTC.")
 
     clips_camera = st.file_uploader(
-        "Selecciona un o diversos clips de la càmera",
+        "Selecciona un o diversos fitxers per processar",
         accept_multiple_files=True
     )
 
     if clips_camera:
-        st.info(f"📁 S'han carregat **{len(clips_camera)} clips** llestos per analitzar en **{mode_execucio}**.")
-        if st.button("🚀 Analitzar tots els clips", type="primary"):
+        st.info(f"📁 S'han carregat **{len(clips_camera)} fitxers** per analitzar amb **{tipus_sensor}** ({mode_execucio}).")
+        if st.button("🚀 Analitzar tots els fitxers", type="primary"):
             barra = st.progress(0)
             resultats_lot = list()
             st.session_state.avisos_meteo = list()
+            st.session_state.soroll_descartat = 0
 
             for idx, clip in enumerate(clips_camera):
-                with st.spinner(f"Analitzant clip {idx + 1}/{len(clips_camera)}: `{clip.name}`..."):
+                with st.spinner(f"Analitzant {idx + 1}/{len(clips_camera)}: `{clip.name}`..."):
                     try:
                         data_fitxer, hora_fitxer = extreure_data_hora_clip(clip.name)
-                        if not mode_online:
-                            sensor_clip = "Edge Offline (CNN Local)"
-                        elif clip.type.startswith("video"):
-                            sensor_clip = "Vídeo Càmera HD (IA)"
-                        elif clip.type.startswith("audio"):
-                            sensor_clip = "Ecosó / Àudio (IA)"
-                        else:
-                            sensor_clip = "Fototrampeig (IA)"
+                        sensor_etiqueta = f"{tipus_sensor} ({'IA' if mode_online else 'Edge Offline'})"
 
                         llista_deteccions = identificar_especie_ia(
                             clip.getvalue(),
                             clip.type,
                             nom_arxiu=clip.name,
-                            mode_online=mode_online
+                            mode_online=mode_online,
+                            tipus_sensor=tipus_sensor
                         )
 
                         for det in llista_deteccions:
+                            if det.get("es_soroll") is True:
+                                st.session_state.soroll_descartat += 1
+                                continue
+
                             if not netejar_valor(det.get("data")) and data_fitxer:
                                 det["data"] = data_fitxer
                             if not netejar_valor(det.get("hora")) and hora_fitxer:
@@ -322,10 +382,11 @@ with tab1:
                             fila = enriquir_i_desar(
                                 nom_estacio, lat, lon,
                                 det,
-                                sensor_clip,
+                                sensor_etiqueta,
                                 clip.name,
                                 radi_mapa,
-                                mode_online=mode_online
+                                mode_online=mode_online,
+                                fus_origen=fus_origen
                             )
                             resultats_lot.append(fila)
                     except Exception as e:
@@ -347,12 +408,16 @@ with tab1:
                     st.session_state.estacio_auto = str(df_lot.iloc[0]["estacio"])
 
                 st.rerun()
+            elif st.session_state.soroll_descartat > 0:
+                st.warning(f"🔇 S'han descartat **{st.session_state.soroll_descartat} fragments de soroll** sense presència de fauna.")
 
     if st.session_state.ultim_lot is not None:
         df_res = st.session_state.ultim_lot
-        st.success(f"✅ Processades {len(df_res)} deteccions correctament!")
+        st.success(f"✅ Processades {len(df_res)} deteccions vàlides (en temps universal UTC)!")
 
-        # Sistema d'alertes intel·ligents
+        if st.session_state.soroll_descartat > 0:
+            st.caption(f"🔇 Filtre anti-soroll: s'han omès **{st.session_state.soroll_descartat}** fragments buits de vent/pluja.")
+
         invasores = df_res[df_res["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
         sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit", na=False)]
         dubtes = df_res[df_res["confianca_ia"].isin(["Baixa", "Mitjana"]) | (df_res["especie"] == "Indeterminat")]
@@ -361,7 +426,7 @@ with tab1:
         if not invasores.empty:
             st.error(f"🚨 **ALERTA D'ESPÈCIE INVASORA / EXÒTICA:** S'han detectat **{len(invasores)} registres** d'espècies invasores!")
         if not sanitari_alerta.empty:
-            st.error(f"🩹 **ALERTA SANITÀRIA DE FAUNA:** S'ha detectat **{len(sanitari_alerta)} individu(s)** amb possibles lesions, coixesa o afectació del pelatge!")
+            st.error(f"🩹 **ALERTA SANITÀRIA DE FAUNA:** S'ha detectat **{len(sanitari_alerta)} individu(s)** amb possibles lesions o afectació del pelatge!")
         if not persones.empty:
             st.info(f"🔒 **PRIVACITAT RGPD:** S'han anonimitzat automàticament **{len(persones)} captures** amb presència humana.")
         if not dubtes.empty:
@@ -371,139 +436,250 @@ with tab1:
 
         st.dataframe(df_res, column_config=CONFIG_TAULA, use_container_width=True)
 
-    with st.expander("📂 Importar històric des d'un arxiu CSV"):
-        arxiu_csv = st.file_uploader("Puja un fitxer CSV amb les columnes del registre", type=["csv"])
-        if arxiu_csv is not None:
-            df_csv = pd.read_csv(arxiu_csv)
-            st.dataframe(df_csv.head(), use_container_width=True)
-            if st.button("💾 Incorporar CSV al Registre Global"):
-                desar_dades_globals(df_csv, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-                st.success(f"✅ S'han incorporat {len(df_csv)} registres al sistema!")
-
 with tab2:
-    st.subheader("📊 Registre Global, Validació Experta i Estàndard Científic")
+    st.subheader("📊 Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
 
+    if not df_g.empty:
+        alertes_globals = generar_alertes_avançades(df_g)
+        for tipus_alerta, msg_alerta in alertes_globals:
+            if tipus_alerta == "error":
+                st.error(msg_alerta)
+            elif tipus_alerta == "warning":
+                st.warning(msg_alerta)
+            else:
+                st.info(msg_alerta)
+
+    with st.expander("🤝 Xarxa Col·laborativa: Incorporar i agrupar registres d'altres estacions o usuaris"):
+        st.write("Puja fitxers CSV o Excel (`.xlsx`) d'altres càmeres, anys o investigadors per analitzar l'evolució conjunta.")
+        col_c1, col_c2 = st.columns([2, 1])
+        arxius_ext = col_c1.file_uploader(
+            "Selecciona fitxers CSV o Excel externs",
+            type=["csv", "xlsx"],
+            accept_multiple_files=True,
+            key="uploader_colab"
+        )
+        nom_colab = col_c2.text_input("Nom de l'observador / Campanya", placeholder="Ex: Grup Natura Montseny 2024")
+        if arxius_ext and st.button("🔗 Fusionar amb la Base de Dades Global"):
+            total_afegits = 0
+            for f_ext in arxius_ext:
+                df_tmp = pd.read_csv(f_ext) if f_ext.name.endswith(".csv") else pd.read_excel(f_ext)
+                total_afegits += importar_i_fusionar_externs(df_tmp, nom_colab, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+            st.success(f"✅ S'han integrat i normalitzat {total_afegits} registres a la xarxa global!")
+            st.rerun()
+
     if df_g.empty:
-        st.info("Encara no hi ha registres. Puja clips de càmera o un CSV a la Pestanya 1 per començar.")
+        st.info("Encara no hi ha registres. Puja clips a la Pestanya 1 o importa un fitxer col·laboratiu per començar.")
     else:
         df_g = analitzar_coetanietat(df_g)
 
-        col_f1, col_f2, col_f3 = st.columns(3)
-        estacions_disp = ["Totes"] + sorted(df_g["estacio"].dropna().unique().tolist())
-        especies_disp = ["Totes"] + sorted(df_g["especie"].dropna().unique().tolist())
-        estatus_disp = ["Tots"] + sorted(df_g["estat_ecologic"].dropna().unique().tolist())
+        info_temps = df_g["data_utc"].apply(calcular_estacio_i_dia)
+        df_g["estacio_any"] = [x[0] for x in info_temps]
+        df_g["dia_setmana"] = [x[1] for x in info_temps]
+        df_g["tipus_dia"] = [x[2] for x in info_temps]
 
-        filtre_estacio = col_f1.selectbox("📍 Filtra per Estació", estacions_disp)
-        filtre_especie = col_f2.selectbox("🐾 Filtra per Espècie", especies_disp)
-        filtre_estatus = col_f3.selectbox("🌿 Filtra per Estatus Ecològic", estatus_disp)
+        col_f1, col_f2, col_f3, col_f4 = st.columns(4)
+        perfil_seleccio = col_f1.selectbox(
+            "🎯 Tipus d'espècies a analitzar",
+            options=[
+                "Totes (excepte domèstiques)",
+                "Totes (incloent-hi domèstiques)",
+                "🛡️ Protegides / Amenaçades (UICN)",
+                "🚨 Exòtiques / Invasores",
+                "🕊️ Migradores",
+                "🏠 Només Domèstiques / Assilvestrades",
+                "🐾 Una espècie en concret"
+            ]
+        )
+        filtre_estacio = col_f2.selectbox("📍 Estació", ["Totes"] + sorted(df_g["estacio"].dropna().unique().tolist()))
+        filtre_especie = col_f3.selectbox("🐾 Espècie concreta", ["Totes"] + sorted(df_g["especie"].dropna().unique().tolist()))
+        dates_events_txt = col_f4.text_input("📅 Esdeveniments humans (YYYY-MM-DD)", placeholder="2021-04-30")
+
+        llista_events = [d.strip() for d in dates_events_txt.split(",") if d.strip()]
+        dies_amb_humans = set(
+            df_g[df_g["especie"].astype(str).str.contains("RGPD|Humà", na=False)]["data_utc"].tolist()
+        )
+
+        def avaluar_pressio_humana(row):
+            dt = str(row["data_utc"])
+            if dt in llista_events:
+                return "🏃 Dia d'Esdeveniment Local"
+            if dt in dies_amb_humans and "Humà" not in str(row["especie"]):
+                return "🚶 Mateix dia que presència humana"
+            if row["tipus_dia"] == "Cap de setmana":
+                return "🗓️ Cap de setmana"
+            return "🌲 Entre setmana (Baixa pressió)"
+
+        df_g["context_humà"] = df_g.apply(avaluar_pressio_humana, axis=1)
 
         df_filtrat = df_g.copy()
+        if perfil_seleccio == "Totes (excepte domèstiques)":
+            df_filtrat = df_filtrat[~df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
+        elif perfil_seleccio == "🛡️ Protegides / Amenaçades (UICN)":
+            df_filtrat = df_filtrat[df_filtrat["estat_uicn"].astype(str).str.contains("⚠️", na=False)]
+        elif perfil_seleccio == "🚨 Exòtiques / Invasores":
+            df_filtrat = df_filtrat[df_filtrat["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
+        elif perfil_seleccio == "🕊️ Migradores":
+            df_filtrat = df_filtrat[df_filtrat["fenologia"].astype(str).str.contains("Migradora|MIGRADORA", na=False)]
+        elif perfil_seleccio == "🏠 Només Domèstiques / Assilvestrades":
+            df_filtrat = df_filtrat[df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
+
         if filtre_estacio != "Totes":
             df_filtrat = df_filtrat[df_filtrat["estacio"] == filtre_estacio]
         if filtre_especie != "Totes":
             df_filtrat = df_filtrat[df_filtrat["especie"] == filtre_especie]
-        if filtre_estatus != "Tots":
-            df_filtrat = df_filtrat[df_filtrat["estat_ecologic"] == filtre_estatus]
+
+        total_reg = len(df_filtrat)
+        n_solitari = df_filtrat["agrupacio"].astype(str).str.contains("Solitari", case=False, na=False).sum()
+        pct_solitari = round((n_solitari / total_reg * 100), 1) if total_reg > 0 else 0.0
+        pct_grup = round(100.0 - pct_solitari, 1) if total_reg > 0 else 0.0
+
+        freqs = df_filtrat["nom_cientific"].value_counts()
+        shannon_h = 0.0
+        if total_reg > 0:
+            for c in freqs:
+                p = c / total_reg
+                shannon_h -= p * math.log(p)
 
         temp_numerica = pd.to_numeric(df_filtrat["temp_c"], errors="coerce")
         temp_mitjana = f"{round(temp_numerica.mean(), 1)} °C" if not temp_numerica.dropna().empty else "N/D"
-        alertes_inv = df_filtrat["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False).sum()
-        pendents_val = (df_filtrat["validacio"] == "⏳ Pendent").sum()
 
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Registres mostrats", len(df_filtrat))
-        m2.metric("Espècies úniques", df_filtrat["nom_cientific"].nunique())
-        m3.metric("Alertes exòtiques/invasores", alertes_inv)
-        m4.metric("Temp. mitjana / Pendents", f"{temp_mitjana} ({pendents_val} rev.)")
-
-        if not df_filtrat.empty:
-            especie_top = df_filtrat["especie"].value_counts().idxmax()
-            accio_top = df_filtrat["accio"].value_counts().idxmax()
-            st.info(
-                f"📌 **Síntesi ecològica:** L'espècie més freqüent és **{especie_top}** "
-                f"({df_filtrat['especie'].value_counts().max()} cites) i el comportament predominant és **{accio_top}**."
-            )
-
-        df_coords = df_filtrat[(df_filtrat["lat"] != "N/D") & (df_filtrat["lon"] != "N/D")].copy()
-        if not df_coords.empty:
-            df_coords["lat_num"] = pd.to_numeric(df_coords["lat"], errors="coerce")
-            df_coords["lon_num"] = pd.to_numeric(df_coords["lon"], errors="coerce")
-            df_coords = df_coords.dropna(subset=["lat_num", "lon_num"])
-
-            if not df_coords.empty:
-                st.markdown("#### 🗺️ Distribució Espacial de les Captures")
-                df_coords["color_punt"] = df_coords["estat_ecologic"].apply(
-                    lambda x: list((220, 38, 38)) if ("Invasora" in str(x) or "Exòtica" in str(x)) else list((16, 185, 129))
-                )
-                capa_det = pdk.Layer(
-                    "ScatterplotLayer",
-                    data=df_coords,
-                    get_position=["lon_num", "lat_num"],
-                    get_fill_color="color_punt",
-                    get_radius=180,
-                    radius_min_pixels=7,
-                    radius_max_pixels=20,
-                    pickable=True
-                )
-                st.pydeck_chart(
-                    pdk.Deck(
-                        layers=[capa_det],
-                        initial_view_state=pdk.ViewState(
-                            latitude=float(df_coords["lat_num"].mean()),
-                            longitude=float(df_coords["lon_num"].mean()),
-                            zoom=11
-                        ),
-                        tooltip={"text": "🐾 {especie} ({accio})\n📍 {estacio}\n📅 {data} {hora}\n🌡️ {temp_c}°C"}
-                    ),
-                    use_container_width=True
-                )
-                st.caption("🟢 Espècie autòctona / nova cita | 🔴 Alerta espècie invasora o exòtica")
+        m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
+        m2.metric("Solitari vs. Grup", f"{pct_solitari}% / {pct_grup}%")
+        m3.metric("Índex Shannon (H')", f"{shannon_h:.2f}")
+        m4.metric("Temp. mitjana (UTC)", temp_mitjana)
 
         st.divider()
-        col_g1, col_g2, col_g3 = st.columns(3)
+        st.markdown("#### 🧬 Evolució Poblacional, Estructura d'Edats i Canvis de Comunitat")
+        evo = analitzar_evolucio_i_canvis(df_filtrat)
 
-        with col_g1:
-            st.markdown("#### 🐾 Freqüència per Espècie")
-            st.bar_chart(df_filtrat["especie"].value_counts())
+        col_e1, col_e2 = st.columns(2)
+        with col_e1:
+            st.markdown("**📈 Evolució per Espècie (Any-Mes UTC)**")
+            if "evolucio_especies" in evo and not evo["evolucio_especies"].empty:
+                st.line_chart(evo["evolucio_especies"])
 
-        with col_g2:
-            st.markdown("#### 🏃 Etograma (Accions)")
-            st.bar_chart(df_filtrat["accio"].value_counts())
+        with col_e2:
+            st.markdown("**🐣 Evolució de l'Estructura d'Edats (Adults vs. Cries)**")
+            if "evolucio_edats" in evo and not evo["evolucio_edats"].empty:
+                st.bar_chart(evo["evolucio_edats"])
 
-        with col_g3:
-            st.markdown("#### 🌓 Activitat per Llum")
-            st.bar_chart(df_filtrat["llum"].value_counts())
+        migradores_fora = df_filtrat[df_filtrat["fenologia"].astype(str).str.contains("FORA DE TEMPORADA", na=False)]
+        noves_txt = ", ".join(evo.get("noves", list())) or "Cap espècie nova respecte al període anterior"
+        desap_txt = ", ".join(evo.get("desaparegudes", list())) or "Cap baixa detectada"
+
+        st.success(
+            f"🏆 **RESUM FINAL DESTACAT ({perfil_seleccio}):**\n\n"
+            f"* **Espècies que apareixen de nou:** {noves_txt}\n"
+            f"* **Espècies que deixen d'aparèixer:** {desap_txt}\n"
+            f"* **Alertes de migradores fora de temporada:** {len(migradores_fora)} registre(s)\n"
+            f"* **Reproducció (Cries/Immadurs detectats):** {df_filtrat['edat_sexe'].astype(str).str.contains('Cria|Immadur', case=False, na=False).sum()} cites"
+        )
+
+        st.divider()
+        st.markdown("#### 🌦️ Anàlisi Bioclimàtica (Temperatura, Pressió, Humitat, Vent i Boira)")
+        df_meteo_valid = df_filtrat[df_filtrat["temp_c"] != "N/D"].copy()
+        if df_meteo_valid.empty:
+            st.info("Encara no hi ha registres amb dades meteorològiques per generar les corbes bioclimàtiques.")
+        else:
+            for col_num in ["temp_c", "humitat_%", "pluja_mm", "vent_kmh", "pressio_hpa"]:
+                df_meteo_valid[col_num] = pd.to_numeric(df_meteo_valid[col_num], errors="coerce")
+
+            perfil_clim = df_meteo_valid.groupby("especie").agg(
+                Captures=("especie", "count"),
+                Temp_Min=("temp_c", "min"),
+                Temp_Mitjana=("temp_c", lambda x: round(x.mean(), 1)),
+                Temp_Max=("temp_c", "max"),
+                Humitat_Mitj=("humitat_%", lambda x: round(x.mean(), 0)),
+                Pressio_hPa=("pressio_hpa", lambda x: round(x.mean(), 0)),
+                Vent_kmh=("vent_kmh", lambda x: round(x.mean(), 1))
+            ).reset_index()
+            st.dataframe(perfil_clim, hide_index=True, use_container_width=True)
+
+            cm1, cm2, cm3 = st.columns(3)
+            with cm1:
+                st.markdown("**🌡️ Activitat per Franja Tèrmica**")
+                def rang_temp(t):
+                    if pd.isna(t): return "N/D"
+                    if t < 5: return "❄️ < 5°C"
+                    if t < 15: return "🧥 5-15°C"
+                    if t < 25: return "🌤️ 15-25°C"
+                    return "🔥 > 25°C"
+                df_meteo_valid["franja_temp"] = df_meteo_valid["temp_c"].apply(rang_temp)
+                st.bar_chart(pd.crosstab(df_meteo_valid["franja_temp"], df_meteo_valid["especie"]))
+
+            with cm2:
+                st.markdown("**🧭 Activitat per Pressió Atmosfèrica**")
+                def rang_pressio(p):
+                    if pd.isna(p): return "N/D"
+                    if p < 1010: return "📉 Baixa (<1010)"
+                    if p <= 1020: return "⚖️ Normal (1010-1020)"
+                    return "📈 Anticicló (>1020)"
+                df_meteo_valid["franja_pressio"] = df_meteo_valid["pressio_hpa"].apply(rang_pressio)
+                st.bar_chart(pd.crosstab(df_meteo_valid["franja_pressio"], df_meteo_valid["especie"]))
+
+            with cm3:
+                st.markdown("**🌫️ Fenòmens (Boira, Pluja, Cel clar)**")
+                st.bar_chart(df_meteo_valid["fenomen_meteo"].value_counts())
+
+        st.divider()
+        st.markdown("#### 🔮 Simulador Predictiu i Calendari Setmanal")
+        col_p1, col_p2, col_p3 = st.columns(3)
+        with col_p1:
+            st.markdown("**🕒 Zones Horàries per Espècie (UTC)**")
+            df_hores = df_filtrat[df_filtrat["hora_utc"].astype(str).str.contains(":", na=False)].copy()
+            if not df_hores.empty:
+                df_hores["franja_h"] = df_hores["hora_utc"].apply(lambda h: f"{int(str(h).split(':')[0]):02d}h")
+                st.bar_chart(pd.crosstab(df_hores["franja_h"], df_hores["especie"]))
+
+        with col_p2:
+            st.markdown("**🚶 Pressió Humana / Esdeveniments**")
+            st.bar_chart(df_filtrat["context_humà"].value_counts())
+
+        with col_p3:
+            st.markdown("**🎯 Predicció d'Avistaments**")
+            sc1, sc2 = st.columns(2)
+            hora_sim = sc1.slider("Hora (UTC)", min_value=0, max_value=23, value=21)
+            temp_sim = sc2.slider("Temp (°C)", min_value=-5, max_value=40, value=14)
+            df_pred = predir_activitat_fauna(df_g, hora_sim, temp_sim, estacio_filtre=filtre_estacio)
+            if not df_pred.empty:
+                st.dataframe(df_pred, hide_index=True, use_container_width=True)
 
         st.divider()
         st.markdown("#### 🧑‍🔬 Taula de Revisió i Validació Experta (Editable)")
-        st.caption("Pots modificar l'estat de **Validació Experta**, corregir l'espècie o l'estat sanitari i desar els canvis.")
-
-        CONFIG_EDITOR = {k: v for k, v in CONFIG_TAULA.items() if k != "fotograma"}
-        df_per_editar = df_filtrat.drop(columns=["fotograma"], errors="ignore")
+        cols_excluir = ["fotograma", "estacio_any", "dia_setmana", "tipus_dia", "context_humà"]
+        df_per_editar = df_filtrat.drop(columns=cols_excluir, errors="ignore").copy()
+        df_per_editar["validacio"] = df_per_editar["validacio"].fillna("⏳ Pendent").astype(str)
+        df_per_editar.loc[~df_per_editar["validacio"].isin(["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"]), "validacio"] = "⏳ Pendent"
 
         df_editat = st.data_editor(
             df_per_editar,
-            column_config=CONFIG_EDITOR,
+            column_config={
+                "validacio": st.column_config.SelectboxColumn(
+                    "Validació Experta",
+                    options=["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"],
+                    required=True
+                )
+            },
             use_container_width=True,
             key="editor_validacio"
         )
 
         if st.button("💾 Desar canvis de validació"):
             df_g.update(df_editat)
-            desar_dades_globals(df_g, RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
+            desar_dades_globals(df_g[COLUMNES], RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
             st.success("✅ Canvis de validació desats correctament!")
 
         st.divider()
         st.markdown("#### 📤 Exportació de Dades i Estàndards Científics")
         col_d1, col_d2, col_d3 = st.columns(3)
-
         with col_d1:
             csv_desc = df_editat.to_csv(index=False).encode("utf-8")
             st.download_button(
-                label="⬇️ Descarregar CSV Complet",
+                label="⬇️ Descarregar CSV (UTC)",
                 data=csv_desc,
-                file_name=f"bioguardia_catalunya_{datetime.now().strftime('%Y%m%d')}.csv",
+                file_name=f"bioguardia_utc_{datetime.now().strftime('%Y%m%d')}.csv",
                 mime="text/csv",
                 use_container_width=True
             )
@@ -511,11 +687,11 @@ with tab2:
         with col_d2:
             buffer_excel = io.BytesIO()
             with pd.ExcelWriter(buffer_excel, engine="openpyxl") as writer:
-                df_editat.to_excel(writer, index=False, sheet_name="Registre_Fauna")
+                df_editat.to_excel(writer, index=False, sheet_name="Registre_Fauna_UTC")
             st.download_button(
                 label="📊 Descarregar Excel (.xlsx)",
                 data=buffer_excel.getvalue(),
-                file_name=f"bioguardia_catalunya_{datetime.now().strftime('%Y%m%d')}.xlsx",
+                file_name=f"bioguardia_utc_{datetime.now().strftime('%Y%m%d')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True
             )
@@ -530,4 +706,50 @@ with tab2:
                 mime="text/csv",
                 use_container_width=True
             )
+
+with tab3:
+    st.subheader("🧪 Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
+    st.write("Aquesta secció permet validar el rendiment del sistema sobre un conjunt de prova etiquetat (*Ground Truth*) per al Report científic.")
+
+    df_eval = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+    if df_eval.empty:
+        st.info("Processa alguns clips a la Pestanya 1 per activar les mètriques d'avaluació.")
+    else:
+        validats = df_eval[df_eval["validacio"].isin(["✅ Validat", "✏️ Corregit", "❌ Descartat"])]
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Mostres anotades (Ground Truth)", len(validats))
+        encerts = (validats["validacio"] == "✅ Validat").sum()
+        acc = round((encerts / len(validats) * 100), 1) if len(validats) > 0 else 0.0
+        c2.metric("Accuracy Validada (Online)", f"{acc}%")
+        c3.metric("Falsos Positius / Descartats", (validats["validacio"] == "❌ Descartat").sum())
+
+        st.divider()
+        st.markdown("#### ⚖️ Matriu de Comparativa d'Arquitectures")
+        taula_comp = pd.DataFrame({
+            "Dimensió Avaluada": [
+                "Arquitectura Xarxa Neuronal",
+                "Connectivitat requerida",
+                "Identificació Bioacústica (Cants / Ratpenats)",
+                "Lectura OCR (Data, Hora, Estació)",
+                "Etologia, Entorn OSM i Estat Sanitari",
+                "Latència mitjana per clip"
+            ],
+            "Baseline (Mode Offline / Edge)": [
+                "CNN Convolucional (MobileNetV3-Small)",
+                "Cap (100% Local / Offline)",
+                "No (només espectrograma visual)",
+                "No (depèn del nom d'arxiu)",
+                "No (només detecció d'objecte)",
+                "~0,15 segons / fotograma"
+            ],
+            "Model Principal (Mode Online)": [
+                "Transformer Multimodal (Gemini 3.5)",
+                "API Núvol (amb fallback segur)",
+                "Sí (àudio natiu + imatge simultanis)",
+                "Sí (OCR flexible en qualsevol posició)",
+                "Sí (acció, grup, edat, sanitat, OSM, RGPD)",
+                "~2,8 segons / fragment de 25s"
+            ]
+        })
+        st.table(taula_comp)
 
