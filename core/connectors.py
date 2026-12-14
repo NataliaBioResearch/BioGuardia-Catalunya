@@ -27,8 +27,8 @@ try:
 except Exception:
     TORCH_DISPONIBLE = False
 
-BASE_GBIF = "https://gbif.org"
-BASE_INAT = "https://inaturalist.org"
+BASE_GBIF = "https://" + "api.gbif.org" + "/v1"
+BASE_INAT = "https://" + "api.inaturalist.org" + "/v1"
 
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
@@ -229,6 +229,10 @@ def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=""):
             "nom_comu": "Detecció acústica local",
             "nom_cientific": "Indeterminat",
             "confianca": "Baixa",
+            "accio": "Canta / Vocalitza",
+            "agrupacio": "Indeterminat",
+            "edat_sexe": "Indeterminat",
+            "estat_sanitari": "⚪ No avaluat (Àudio)",
             "data": data_f,
             "hora": hora_f,
             "ubicacio": None,
@@ -283,6 +287,10 @@ def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=""):
         "nom_comu": nom_pred,
         "nom_cientific": nom_pred,
         "confianca": conf_pred,
+        "accio": "Indeterminat (Offline)",
+        "agrupacio": "Indeterminat",
+        "edat_sexe": "Indeterminat",
+        "estat_sanitari": "⚪ No avaluat (Offline)",
         "data": data_f,
         "hora": hora_f,
         "ubicacio": None,
@@ -358,14 +366,18 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
     client = genai.Client(api_key=api_key, vertexai=False)
 
     prompt = f"""
-    Ets un biòleg expert en fauna i anàlisi de vídeos de fototrampeig (imatge i àudio).
+    Ets un biòleg expert en fauna, etologia i sanitat animal analitzant vídeos de fototrampeig (imatge i àudio).
     Nom de l'arxiu original: "{nom_arxiu}"
 
     TASCA PRINCIPAL:
     1. SEPARACIÓ DE SEQÜÈNCIES: Detecta cada tall d'escena independent on aparegui o se senti fauna o persones. Si el mateix individu continua durant tot el clip sense talls, registra'l un sol cop; si hi ha un tall d'escena i apareix una nova captació, crea una entrada separada.
-    2. IDENTIFICACIÓ VISUAL I ACÚSTICA: Identifica l'espècie tant per la imatge com pels SONS de la pista d'àudio. Indica el segon exacte ("segon_fotograma") dins del clip on l'animal es veu més nítid. Si apareix un humà/senderista, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
-    3. EXTRACCIÓ FLEXIBLE DE METADADES (OCR EN QUALSEVOL ZONA + NOM D'ARXIU - SENSE INVENTAR):
-       - Escaneja TOTA la pantalla del vídeo (qualsevol cantonada o franja).
+    2. IDENTIFICACIÓ VISUAL I ACÚSTICA: Identifica l'espècie tant per la imatge com pels SONS de la pista d'àudio. Indica el segon exacte ("segon_fotograma") dins del clip on l'animal es veu més nítid. Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
+    3. ETOLOGIA, DEMOGRAFIA I ESTAT SANITARI:
+       - "accio": Tria o combina l'acció principal (Camina, Corre, Menja / Cerca aliment, Beu, Explora la càmera, Defeca / Micciona / Marca, Aturat / Vigila, Canta / Vocalitza).
+       - "agrupacio": Indica el recompte i estructura (ex: "Solitari (1 ind.)", "Parella (2 ind.)", "Femella amb cries (3 ind.)", "Grup (4+ ind.)").
+       - "edat_sexe": Estima edat i sexe si són visibles (ex: "Adult", "Immadur / Cria", "Adult + Cries", "Mascle adult", "Indeterminat").
+       - "estat_sanitari": Observa l'aspecte físic (ex: "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Ferit / Coixeja", "⚠️ Pelatge malmès / Sarna").
+    4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR EN QUALSEVOL ZONA + NOM D'ARXIU - SENSE INVENTAR):
        - DATA I HORA: Llegeix la marca de temps impresa al vídeo ("YYYY-MM-DD" i "HH:MM"). Si no n'hi ha, posa null. NO t'inventis res.
        - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS escrites a la pantalla o al nom de l'arxiu ("{nom_arxiu}"). Si no n'hi ha, posa null.
        - FRANJA LUMÍNICA: Indica sempre la llum observable ("☀️ Dia", "🌑 Nit (infrarojos)" o "🌅 Crepuscle").
@@ -378,11 +390,15 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
             "confianca": "Alta/Mitjana/Baixa",
             "segon_fotograma": 2.5,
             "persona_detectada": false,
+            "accio": "Camina / Menja / Explora...",
+            "agrupacio": "Solitari (1 ind.) / Grup...",
+            "edat_sexe": "Adult / Cria / Mascle...",
+            "estat_sanitari": "✅ Sa / Normal",
             "data": "YYYY-MM-DD o null",
             "hora": "HH:MM o null",
             "ubicacio": "Ubicació llegida al vídeo o extreta de l'arxiu, o null",
             "franja_llum": "☀️ Dia / 🌑 Nit (infrarojos) / 🌅 Crepuscle",
-            "notes": "Modalitat (Visual/Acústica), detalls morfològics o sonors i comportament"
+            "notes": "Modalitat (Visual/Acústica), detalls morfològics o sonors i observacions"
         }}
     ]
     """
@@ -411,7 +427,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
                     item["fotograma"] = extreure_fotograma_base64(bytes_arxiu, inici + seg_rel, forcar_rgpd=es_persona) or icona_audio_base64()
                 item["notes"] = f"[{inici}s-{fi}s] " + notes_txt
                 totes_deteccions.append(item)
-        return totes_deteccions
+        return fusionar_deteccions_consecutives(totes_deteccions)
 
     continguts_curt = [
         types.Part.from_bytes(data=bytes_arxiu, mime_type=mime_type),
@@ -466,7 +482,7 @@ def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte, mode_online=
     if mode_online:
         try:
             nom_net = re.sub(r"[_-]", " ", str(text_ubicacio)).strip()
-            url = "https://open-meteo.com"
+            url = "https://" + "https://open-meteo.com" + "/v1/search"
             res = requests.get(url, params={"name": nom_net, "count": 1, "language": "ca"}, timeout=6).json()
             if res.get("results"):
                 r = res["results"][0]
@@ -480,7 +496,7 @@ def connectar_google_sheets(mode_online=True):
     if not mode_online or "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
         return None
     try:
-        base_google = "https://googleapis.com"
+        base_google = "https://" + "https://googleapis.com" + "/auth/"
         ambits = [base_google + "spreadsheets", base_google + "drive"]
         creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
         gc = gspread.authorize(creds)
@@ -546,7 +562,7 @@ def obtenir_meteo_horaria(lat, lon, data_str=None, mode_online=True):
         return None, "Mode Offline actiu (sense consulta meteorològica)"
     try:
         if data_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_str)):
-            url = "https://open-meteo.com"
+            url = "https://" + "https://open-meteo.com" + "/v1/archive"
             params = {
                 "latitude": lat,
                 "longitude": lon,
@@ -556,7 +572,7 @@ def obtenir_meteo_horaria(lat, lon, data_str=None, mode_online=True):
                 "timezone": "auto"
             }
         else:
-            url = "https://open-meteo.com"
+            url = "https://" + "https://open-meteo.com" + "/v1/forecast"
             params = {
                 "latitude": lat,
                 "longitude": lon,
@@ -644,3 +660,117 @@ def extreure_data_hora_clip(nom_arxiu):
         any_c, mes, dia, hora, minut = patro.groups()
         return f"{any_c}-{mes}-{dia}", f"{hora}:{minut}"
     return None, None
+
+def fusionar_deteccions_consecutives(deteccions):
+    """Agrupa aparicions de la mateixa espècie en fragments consecutius (Event Grouping)."""
+    if not deteccions or len(deteccions) <= 1:
+        return deteccions
+    fusionades = [deteccions[0]]
+    for actual in deteccions[1:]:
+        anterior = fusionades[-1]
+        mateixa_especie = (
+            str(actual.get("nom_cientific", "")).lower() == str(anterior.get("nom_cientific", "")).lower()
+            and str(actual.get("nom_cientific", "")).lower() not in ("indeterminat", "desconeguda", "")
+        )
+        mateixa_data = (actual.get("data") == anterior.get("data"))
+        mateixa_hora = (actual.get("hora") == anterior.get("hora"))
+
+        if mateixa_especie and mateixa_data and mateixa_hora:
+            anterior["notes"] = anterior.get("notes", "") + " | Continuïtat: " + actual.get("notes", "")
+            if anterior.get("confianca") != "Alta" and actual.get("confianca") == "Alta":
+                anterior["confianca"] = "Alta"
+        else:
+            fusionades.append(actual)
+    return fusionades
+
+def avaluar_qualitat_prova(confianca, te_data, te_ubicacio, es_audio):
+    """Assigna un semàfor de qualitat científica a cada registre."""
+    punts = 0
+    if str(confianca) == "Alta":
+        punts += 2
+    elif str(confianca) == "Mitjana":
+        punts += 1
+    if te_data:
+        punts += 1
+    if te_ubicacio:
+        punts += 1
+    if not es_audio:
+        punts += 1
+
+    if punts >= 4:
+        return "🟢 Òptima (5/5)" if punts == 5 else "🟢 Alta (4/5)"
+    elif punts >= 2:
+        return "🟡 Parcial (Revisar)"
+    return "🔴 Baixa (Prioritari)"
+
+def analitzar_coetanietat(df):
+    """Detecta si cada captura coincideix el mateix dia o a <60 min amb altres captures de l'estació."""
+    if df.empty:
+        return df
+    df = df.copy()
+    resultats_coetani = list()
+
+    for idx, row in df.iterrows():
+        est = row.get("estacio", "")
+        dt = row.get("data", "")
+        hr = row.get("hora", "")
+        esp = row.get("especie", "")
+
+        if not dt or dt in ("Sense data", "N/D") or not est or est == "Sense ubicació":
+            resultats_coetani.append("⚪ Sense data/lloc per creuar")
+            continue
+
+        mateix_dia = df[(df["estacio"] == est) & (df["data"] == dt) & (df.index != idx)]
+        if mateix_dia.empty:
+            resultats_coetani.append("🔹 Captura aïllada aquell dia")
+            continue
+
+        coetanis_propers = list()
+        try:
+            h1, m1 = map(int, str(hr).split(":")[:2])
+            minuts_1 = h1 * 60 + m1
+            for _, r2 in mateix_dia.iterrows():
+                if ":" in str(r2.get("hora", "")):
+                    h2, m2 = map(int, str(r2["hora"]).split(":")[:2])
+                    diff = abs((h2 * 60 + m2) - minuts_1)
+                    if diff <= 60:
+                        relacio = "mateixa espècie" if r2["especie"] == esp else r2["especie"]
+                        coetanis_propers.append(f"{relacio} ({diff} min)")
+        except Exception:
+            pass
+
+        if coetanis_propers:
+            resultats_coetani.append(f"⏱️ Coetani (<1h): {', '.join(set(coetanis_propers))}")
+        else:
+            altres_esp = set(mateix_dia["especie"].tolist())
+            resultats_coetani.append(f"📅 Mateix dia amb: {', '.join(altres_esp)}")
+
+    df["coetani_cronograma"] = resultats_coetani
+    return df
+
+def convertir_a_darwin_core(df):
+    """Transforma el DataFrame al format estàndard internacional Darwin Core (GBIF)."""
+    if df.empty:
+        return pd.DataFrame()
+    dwc = pd.DataFrame()
+    dwc["occurrenceID"] = [
+        f"urn:bioguardia:cat:{row.get('data', 'nodate')}:{idx+1}"
+        for idx, (_, row) in enumerate(df.iterrows())
+    ]
+    dwc["basisOfRecord"] = df["sensor"].apply(
+        lambda s: "MachineObservation" if "IA" in str(s) or "Offline" in str(s) else "HumanObservation"
+    )
+    dwc["scientificName"] = df["nom_cientific"]
+    dwc["vernacularName"] = df["especie"]
+    dwc["eventDate"] = df.apply(
+        lambda r: f"{r['data']}T{r['hora']}:00" if r["data"] != "Sense data" and r["hora"] != "Sense hora" else r["data"],
+        axis=1
+    )
+    dwc["locality"] = df["estacio"]
+    dwc["decimalLatitude"] = df["lat"]
+    dwc["decimalLongitude"] = df["lon"]
+    dwc["countryCode"] = "ES"
+    dwc["stateProvince"] = "Catalunya"
+    dwc["identificationVerificationStatus"] = df.get("validacio", "⏳ Pendent")
+    dwc["occurrenceRemarks"] = df["notes"]
+    return dwc
