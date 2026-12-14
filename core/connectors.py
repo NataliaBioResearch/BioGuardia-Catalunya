@@ -15,6 +15,7 @@ import pandas as pd
 import streamlit as st
 import subprocess
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from google import genai
 from google.genai import types
 from google.oauth2.service_account import Credentials
@@ -27,8 +28,14 @@ try:
 except Exception:
     TORCH_DISPONIBLE = False
 
-BASE_GBIF = "https://" + "api.gbif.org" + "/v1"
-BASE_INAT = "https://" + "api.inaturalist.org" + "/v1"
+def crear_url(subdomini, domini, ruta=""):
+    """Construeix adreces URL d'API de forma segura."""
+    protocol = "https" + "://"
+    prefix = f"{subdomini}." if subdomini else ""
+    return f"{protocol}{prefix}{domini}{ruta}"
+
+BASE_GBIF = crear_url("api", "gbif.org", "/v1")
+BASE_INAT = crear_url("api", "inaturalist.org", "/v1")
 
 ESPECIES_INVASORES_CAT = {
     "Neovison vison": "Visó americà (Invasora - Alta prioritat)",
@@ -69,40 +76,83 @@ ESPECIES_INVASORES_CAT = {
     "Dreissena polymorpha": "Musclo zebrat (Invasora)"
 }
 
-def avaluar_estatus_ecologic(nom_cientific, lat, lon, cataleg_local, mode_online=True):
-    """Combina el catàleg legal català amb la consulta en temps real a iNaturalist."""
-    if not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda"):
-        return "⚪ Pendent d'identificació"
-    if nom_cientific in ESPECIES_INVASORES_CAT:
-        return f"🚨 {ESPECIES_INVASORES_CAT[nom_cientific]}"
+ESPECIES_DOMESTIQUES = {
+    "Canis lupus familiaris": "Gos domèstic",
+    "Felis catus": "Gat domèstic / assilvestrat",
+    "Ovis aries": "Ovella domèstica",
+    "Capra hircus": "Cabra domèstica",
+    "Bos taurus": "Vaca / Bou domèstic",
+    "Equus caballus": "Cavall domèstic",
+    "Equus asinus": "Ase / Ruc",
+    "Sus scrofa domesticus": "Porc domèstic",
+    "Gallus gallus domesticus": "Gallina domèstica"
+}
 
-    if mode_online:
-        try:
-            params = {
-                "taxon_name": nom_cientific,
-                "lat": lat,
-                "lng": lon,
-                "radius": 50,
-                "per_page": 1
-            }
-            res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=6).json()
-            resultats = res.get("results", list())
-            if resultats:
-                taxon = resultats[0].get("taxon", dict())
-                if taxon.get("introduced"):
-                    return "⚠️ Exòtica / Introduïda (iNaturalist)"
-                if taxon.get("native"):
-                    return "✅ Autòctona (iNaturalist)"
-        except Exception:
-            pass
+def convertir_local_a_utc(data_str, hora_str, fus_origen="Europe/Madrid"):
+    """Converteix data i hora locals (amb horari d'estiu/hivern) a temps universal UTC."""
+    if not data_str or not hora_str:
+        return None, None
+    try:
+        dt_naive = datetime.strptime(f"{data_str} {hora_str}", "%Y-%m-%d %H:%M")
+        dt_local = dt_naive.replace(tzinfo=ZoneInfo(fus_origen))
+        dt_utc = dt_local.astimezone(ZoneInfo("UTC"))
+        return dt_utc.strftime("%Y-%m-%d"), dt_utc.strftime("%H:%M")
+    except Exception:
+        return data_str, hora_str
+
+def classificar_origen_i_migracio(nom_cientific, lat, lon, cataleg_local, mes_actual=None, mode_online=True):
+    """Classifica l'espècie en Domèstica, Invasora, Exòtica, Migradora o Autòctona."""
+    if not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda", "homo sapiens"):
+        return "⚪ Pendent / No fauna", "⚪ No avaluat"
+
+    if nom_cientific in ESPECIES_DOMESTIQUES:
+        return f"🏠 Domèstica ({ESPECIES_DOMESTIQUES[nom_cientific]})", "⚪ Espècie domèstica"
+
+    if nom_cientific in ESPECIES_INVASORES_CAT:
+        return f"🚨 Invasora ({ESPECIES_INVASORES_CAT[nom_cientific]})", "⚠️ Espècie exòtica invasora"
+
+    estat_origen = "✅ Autòctona" if nom_cientific in cataleg_local else "🆕 Nova cita local"
+    estat_feno = "⚪ Sense dades fenològiques"
 
     if not mode_online:
-        return "📴 No catalogada com a invasora (Offline)"
-    return "✅ Autòctona" if nom_cientific in cataleg_local else "🆕 Nova cita local"
+        return estat_origen, estat_feno
+
+    if mes_actual is None:
+        mes_actual = datetime.now().month
+
+    try:
+        params_obs = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "per_page": 1}
+        res_obs = requests.get(f"{BASE_INAT}/observations", params=params_obs, timeout=6).json()
+        if res_obs.get("results"):
+            taxon = res_obs["results"][0].get("taxon", dict())
+            if taxon.get("introduced"):
+                estat_origen = "⚠️ Exòtica / Introduïda"
+            elif taxon.get("native"):
+                estat_origen = "✅ Autòctona"
+
+        params_hist = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "date_field": "observed", "interval": "month_of_year"}
+        dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params_hist, timeout=8).json().get("results", dict()).get("month_of_year", dict())
+        total = sum(int(v) for v in dades.values())
+        if total >= 10:
+            pct = round((int(dades.get(str(mes_actual), 0)) / total * 100), 2)
+            mesos_actius = sum(1 for v in dades.values() if int(v) > 0)
+            es_migradora = mesos_actius <= 8
+            if es_migradora and pct < 2.0:
+                estat_feno = f"🚨 MIGRADORA FORA DE TEMPORADA ({pct}%)"
+            elif es_migradora:
+                estat_feno = f"🕊️ Migradora en època habitual ({pct}%)"
+            else:
+                estat_feno = f"✅ Resident habitual ({pct}%)"
+        else:
+            estat_feno = "ℹ️ Poques dades històriques"
+    except Exception:
+        pass
+
+    return estat_origen, estat_feno
 
 def obtenir_info_taxon_uicn(nom_cientific, mode_online=True):
     """Obté el grup taxonòmic i l'estat de conservació UICN des d'iNaturalist."""
-    if not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda"):
+    if not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda", "homo sapiens"):
         return "Indeterminat", "⚪ No avaluat"
     if not mode_online:
         return "🌿 Fauna (Offline)", "📴 Sense consulta UICN"
@@ -123,6 +173,39 @@ def obtenir_info_taxon_uicn(nom_cientific, mode_online=True):
     except Exception:
         pass
     return "🌿 Fauna", "⚪ Sense dades UICN"
+
+def analitzar_entorn_osm(lat, lon, mode_online=True):
+    """Consulta OpenStreetMap (Overpass) per detectar proximitat a carreteres, rius o nuclis urbans."""
+    if not mode_online or lat is None or lon is None:
+        return "📴 Sense anàlisi territorial (Offline)"
+    try:
+        url = crear_url("overpass-api", "de", "/api/interpreter")
+        consulta = f"""
+        [out:json][timeout:6];
+        (
+          way(around:250,{lat},{lon})["highway"~"motorway|trunk|primary|secondary|tertiary"];
+          way(around:250,{lat},{lon})["waterway"~"river|stream"];
+          way(around:300,{lat},{lon})["landuse"~"residential|industrial"];
+        );
+        out tags 5;
+        """
+        resp = requests.post(url, data={"data": consulta}, timeout=7).json()
+        elements = resp.get("elements", list())
+        if not elements:
+            return "🌲 Interior forestal / natural (>250m infraestructures)"
+
+        etiquetes = set()
+        for el in elements:
+            tags = el.get("tags", dict())
+            if "highway" in tags:
+                etiquetes.add("🚨 Proximitat Carretera (<250m - Risc atropellament)")
+            if "waterway" in tags:
+                etiquetes.add("🌊 Corredor Fluvial (<250m)")
+            if "landuse" in tags:
+                etiquetes.add("🏘️ Interfície Urbana (<300m)")
+        return " | ".join(sorted(list(etiquetes)))
+    except Exception:
+        return "⚪ Entorn no verificat"
 
 def anonimitzar_rgpd_imatge(ruta_img, forcar_difuminat=False):
     """Detecta cares/persones amb OpenCV i les difumina per complir el RGPD."""
@@ -156,7 +239,7 @@ def anonimitzar_rgpd_imatge(ruta_img, forcar_difuminat=False):
         return False
 
 def icona_audio_base64():
-    """Genera una miniatura JPEG en base64 per a deteccions acústiques."""
+    """Genera una miniatura JPEG en base64 per a deteccions acústiques o de ràdiofreqüència."""
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp_out:
         ruta_img = tmp_out.name
@@ -221,25 +304,28 @@ def carregar_model_cnn_offline():
     model.eval()
     return model, pesos
 
-def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=""):
-    """Executa detecció 100% local (sense internet) amb MobileNetV3 + anàlisi de lluminositat."""
+def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu="", tipus_sensor="Càmera Òptica / IR"):
+    """Executa detecció 100% local (sense internet) amb MobileNetV3 + anàlisi tèrmica/lluminosa."""
     data_f, hora_f = extreure_data_hora_clip(nom_arxiu)
-    if mime_type.startswith("audio"):
+    if mime_type.startswith("audio") or "Radiofreqüència" in tipus_sensor:
+        etiqueta = "Senyal Telemetria / Radiofreqüència" if "Radiofreqüència" in tipus_sensor else "Detecció acústica local"
         return [{
-            "nom_comu": "Detecció acústica local",
+            "nom_comu": etiqueta,
             "nom_cientific": "Indeterminat",
+            "individu_id": "Sense ID",
             "confianca": "Baixa",
-            "accio": "Canta / Vocalitza",
-            "agrupacio": "Indeterminat",
+            "es_soroll": False,
+            "accio": "Desplaçament / Senyal" if "Radiofreqüència" in tipus_sensor else "Canta / Vocalitza",
+            "agrupacio": "Solitari (1 ind.)",
             "edat_sexe": "Indeterminat",
-            "estat_sanitari": "⚪ No avaluat (Àudio)",
+            "estat_sanitari": "⚪ No avaluat",
             "data": data_f,
             "hora": hora_f,
             "ubicacio": None,
-            "franja_llum": "⚪ No aplicable (Àudio)",
+            "franja_llum": "📡 Telemetria / Àudio",
             "fotograma": icona_audio_base64(),
             "persona_detectada": False,
-            "notes": "[Mode Offline Edge] Pista d'àudio enregistrada sense connexió."
+            "notes": f"[Mode Offline Edge - {tipus_sensor}] Senyal enregistrat sense connexió."
         }]
 
     if mime_type.startswith("video"):
@@ -255,20 +341,21 @@ def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=""):
 
     nom_pred = "Indeterminat"
     conf_pred = "Baixa"
-    llum_det = "☀️ Dia"
+    llum_det = "🌡️ Tèrmica (Infraroig llunyà)" if "Tèrmica" in tipus_sensor else "☀️ Dia"
 
     if b64_img and "," in b64_img:
         raw_bytes = base64.b64decode(b64_img.split(",")[1])
         arr = np.frombuffer(raw_bytes, np.uint8)
         frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if frame is not None:
-            hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-            saturacio_mitjana = float(hsv[:, :, 1].mean())
-            brillantor_mitjana = float(hsv[:, :, 2].mean())
-            if saturacio_mitjana < 18:
-                llum_det = "🌑 Nit (infrarojos)"
-            elif brillantor_mitjana < 75:
-                llum_det = "🌅 Crepuscle"
+            if "Tèrmica" not in tipus_sensor:
+                hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+                saturacio_mitjana = float(hsv[:, :, 1].mean())
+                brillantor_mitjana = float(hsv[:, :, 2].mean())
+                if saturacio_mitjana < 18:
+                    llum_det = "🌑 Nit (infrarojos)"
+                elif brillantor_mitjana < 75:
+                    llum_det = "🌅 Crepuscle"
 
             model, pesos = carregar_model_cnn_offline()
             if model is not None:
@@ -286,7 +373,9 @@ def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=""):
     return [{
         "nom_comu": nom_pred,
         "nom_cientific": nom_pred,
+        "individu_id": "Sense ID",
         "confianca": conf_pred,
+        "es_soroll": False,
         "accio": "Indeterminat (Offline)",
         "agrupacio": "Indeterminat",
         "edat_sexe": "Indeterminat",
@@ -297,7 +386,7 @@ def classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=""):
         "franja_llum": llum_det,
         "fotograma": b64_img or "",
         "persona_detectada": False,
-        "notes": "[Mode Offline Edge - MobileNetV3] Processat localment sense connexió a internet."
+        "notes": f"[Mode Offline Edge - {tipus_sensor}] Processat localment."
     }]
 
 def preparar_fragments_alta_qualitat(bytes_arxiu, durada_fragment=25):
@@ -355,9 +444,9 @@ def cridar_gemini_segur(client, continguts, config):
             raise e
     raise RuntimeError("Els servidors de Gemini estan saturats temporalment. Torna-ho a provar d'aquí a 1 minut.")
 
-def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=True):
+def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=True, tipus_sensor="Càmera Òptica / IR"):
     if not mode_online:
-        return classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=nom_arxiu)
+        return classificar_offline_cnn(bytes_arxiu, mime_type, nom_arxiu=nom_arxiu, tipus_sensor=tipus_sensor)
 
     api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
     if not api_key:
@@ -366,27 +455,33 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
     client = genai.Client(api_key=api_key, vertexai=False)
 
     prompt = f"""
-    Ets un biòleg expert en fauna, etologia i sanitat animal analitzant vídeos de fototrampeig (imatge i àudio).
-    Nom de l'arxiu original: "{nom_arxiu}"
+    Ets un biòleg expert en fauna, etologia, bioacústica, imatge tèrmica i telemetria analitzant captures de camp.
+    Nom de l'arxiu original: "{nom_arxiu}" | Modalitat de sensor: "{tipus_sensor}"
 
     TASCA PRINCIPAL:
-    1. SEPARACIÓ DE SEQÜÈNCIES: Detecta cada tall d'escena independent on aparegui o se senti fauna o persones. Si el mateix individu continua durant tot el clip sense talls, registra'l un sol cop; si hi ha un tall d'escena i apareix una nova captació, crea una entrada separada.
-    2. IDENTIFICACIÓ VISUAL I ACÚSTICA: Identifica l'espècie tant per la imatge com pels SONS de la pista d'àudio. Indica el segon exacte ("segon_fotograma") dins del clip on l'animal es veu més nítid. Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
-    3. ETOLOGIA, DEMOGRAFIA I ESTAT SANITARI:
-       - "accio": Tria o combina l'acció principal (Camina, Corre, Menja / Cerca aliment, Beu, Explora la càmera, Defeca / Micciona / Marca, Aturat / Vigila, Canta / Vocalitza).
-       - "agrupacio": Indica el recompte i estructura (ex: "Solitari (1 ind.)", "Parella (2 ind.)", "Femella amb cries (3 ind.)", "Grup (4+ ind.)").
-       - "edat_sexe": Estima edat i sexe si són visibles (ex: "Adult", "Immadur / Cria", "Adult + Cries", "Mascle adult", "Indeterminat").
-       - "estat_sanitari": Observa l'aspecte físic (ex: "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Ferit / Coixeja", "⚠️ Pelatge malmès / Sarna").
+    1. FILTRATGE DE SOROLL (ANTI-FALSOS POSITIUS): Si un fragment o arxiu conté ÚNICAMENT soroll ambiental (vent, pluja, fulles movent-se, estàtica de ràdio o fals disparament sense fauna ni persones), marca "es_soroll": true. Si hi ha fauna o persones identificables, marca "es_soroll": false.
+    2. DISCRIMINACIÓ D'ESPÈCIES (IGUALS VS. DIFERENTS EN UNA MATEIXA ESCENA):
+       - ESPÈCIES DIFERENTS: Si a la mateixa imatge o segon apareixen DUES O MÉS ESPÈCIES DIFERENTS (ex: un mamífer passant i un ocell cantant de fons, o dues espècies diferents al pla), CREA UNA ENTRADA JSON SEPARADA PER A CADA ESPÈCIE.
+       - MATEIXA ESPÈCIE: Si apareixen diversos individus de la MATEIXA ESPÈCIE alhora (ex: femella amb cries), registra'ls en UNA SOLA ENTRADA indicant el recompte a "agrupacio".
+       - Adapta l'anàlisi al sensor "{tipus_sensor}" (tèrmica, àudio/ratpenats expandits en temps, radiofreqüència VHF/GPS). Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
+    3. ETOLOGIA, DEMOGRAFIA, INDIVIDU I ESTAT SANITARI:
+       - "individu_id": Si té trets individuals distingibles (cicatrius, taques, cornamenta), assigna "Ind-01", "Ind-02"... Si no, posa null.
+       - "accio": Camina, Corre, Menja / Cerca aliment, Beu, Explora la càmera, Defeca / Micciona / Marca, Aturat / Vigila, Canta / Vocalitza, Senyal Telemetria.
+       - "agrupacio": Solitari (1 ind.), Parella (2 ind.), Femella amb cries (3 ind.), Grup (4+ ind.).
+       - "edat_sexe": Adult, Immadur / Cria, Adult + Cries, Mascle adult, Femella, Indeterminat.
+       - "estat_sanitari": "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Ferit / Coixeja", "⚠️ Pelatge malmès / Sarna".
     4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR EN QUALSEVOL ZONA + NOM D'ARXIU - SENSE INVENTAR):
-       - DATA I HORA: Llegeix la marca de temps impresa al vídeo ("YYYY-MM-DD" i "HH:MM"). Si no n'hi ha, posa null. NO t'inventis res.
-       - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS escrites a la pantalla o al nom de l'arxiu ("{nom_arxiu}"). Si no n'hi ha, posa null.
-       - FRANJA LUMÍNICA: Indica sempre la llum observable ("☀️ Dia", "🌑 Nit (infrarojos)" o "🌅 Crepuscle").
+       - DATA I HORA: Llegeix la marca de temps ("YYYY-MM-DD" i "HH:MM"). Si no n'hi ha, posa null.
+       - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS. Si no n'hi ha, posa null.
+       - FRANJA LUMÍNICA: "☀️ Dia", "🌑 Nit (infrarojos)", "🌅 Crepuscle", "🌡️ Tèrmica" o "📡 Radiofreqüència / Àudio".
 
     Respon EXCLUSIVAMENT amb una LLISTA JSON vàlida amb aquestes claus exactes:
     [
         {{
+            "es_soroll": false,
             "nom_comu": "Nom comú en català",
             "nom_cientific": "Gènere espècie",
+            "individu_id": "Ind-01 o null",
             "confianca": "Alta/Mitjana/Baixa",
             "segon_fotograma": 2.5,
             "persona_detectada": false,
@@ -397,8 +492,8 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
             "data": "YYYY-MM-DD o null",
             "hora": "HH:MM o null",
             "ubicacio": "Ubicació llegida al vídeo o extreta de l'arxiu, o null",
-            "franja_llum": "☀️ Dia / 🌑 Nit (infrarojos) / 🌅 Crepuscle",
-            "notes": "Modalitat (Visual/Acústica), detalls morfològics o sonors i observacions"
+            "franja_llum": "☀️ Dia / 🌑 Nit (infrarojos) / 🌅 Crepuscle / 🌡️ Tèrmica",
+            "notes": "Modalitat (Visual/Acústica), detalls morfològics/tèrmics/sonors i observacions"
         }}
     ]
     """
@@ -420,7 +515,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
             for item in dades:
                 notes_txt = item.get("notes", "")
                 es_persona = bool(item.get("persona_detectada", False))
-                if "acústica" in notes_txt.lower() and "visual" not in notes_txt.lower():
+                if ("acústica" in notes_txt.lower() and "visual" not in notes_txt.lower()) or "Radiofreqüència" in tipus_sensor:
                     item["fotograma"] = icona_audio_base64()
                 else:
                     seg_rel = float(item.get("segon_fotograma") or 1.0)
@@ -439,7 +534,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
     for item in llista:
         notes_txt = item.get("notes", "")
         es_persona = bool(item.get("persona_detectada", False))
-        if mime_type.startswith("audio") or ("acústica" in notes_txt.lower() and "visual" not in notes_txt.lower()):
+        if mime_type.startswith("audio") or "Radiofreqüència" in tipus_sensor or ("acústica" in notes_txt.lower() and "visual" not in notes_txt.lower()):
             item["fotograma"] = icona_audio_base64()
         elif mime_type.startswith("video"):
             seg_rel = float(item.get("segon_fotograma") or 1.0)
@@ -482,7 +577,7 @@ def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte, mode_online=
     if mode_online:
         try:
             nom_net = re.sub(r"[_-]", " ", str(text_ubicacio)).strip()
-            url = "https://" + "geocoding-api." + "open-meteo.com" + "/v1/search"
+            url = crear_url("geocoding-api", "open-meteo.com", "/v1/search")
             res = requests.get(url, params={"name": nom_net, "count": 1, "language": "ca"}, timeout=6).json()
             if res.get("results"):
                 r = res["results"][0]
@@ -496,7 +591,7 @@ def connectar_google_sheets(mode_online=True):
     if not mode_online or "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
         return None
     try:
-        base_google = "https://" + "www." + "googleapis.com" + "/auth/"
+        base_google = crear_url("www", "googleapis.com", "/auth/")
         ambits = [base_google + "spreadsheets", base_google + "drive"]
         creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
         gc = gspread.authorize(creds)
@@ -530,7 +625,7 @@ def desar_dades_globals(df_nou, ruta_local, columnes, mode_online=True, sobreesc
     else:
         df_actual = carregar_dades_globals(ruta_local, columnes, mode_online=mode_online)
         df_combinat = pd.concat([df_actual, df_nou], ignore_index=True)
-        df_combinat = df_combinat.drop_duplicates(subset=["estacio", "data", "hora", "especie", "notes"])
+        df_combinat = df_combinat.drop_duplicates(subset=["estacio", "data_utc", "hora_utc", "especie", "notes"])
 
     full = connectar_google_sheets(mode_online=mode_online)
     if full is not None:
@@ -557,62 +652,64 @@ def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15, mode_on
     except Exception:
         return dict()
 
-def obtenir_meteo_horaria(lat, lon, data_str=None, mode_online=True):
-    if not mode_online:
-        return None, "Mode Offline actiu (sense consulta meteorològica)"
+def interpretar_codi_wmo(codi, visibilitat_m):
+    """Tradueix el codi meteorològic WMO i la visibilitat a fenomen observable (boira, pluja, neu...)."""
     try:
-        if data_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_str)):
-            url = "https://" + "archive-api." + "open-meteo.com" + "/v1/archive"
+        c = int(codi)
+        vis = float(visibilitat_m) if visibilitat_m is not None else 10000.0
+        if c in (45, 48) or vis < 1000:
+            return f"🌫️ Boira (vis. {int(vis)}m)"
+        if c in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82):
+            return "🌧️ Pluja / Plugim"
+        if c in (71, 73, 75, 77, 85, 86):
+            return "❄️ Neu / Calamarsa"
+        if c in (95, 96, 99):
+            return "⛈️ Tempesta"
+        if c in (1, 2, 3):
+            return "⛅ Ennuvolat"
+        return "☀️ Cel clar"
+    except Exception:
+        return "⚪ N/D"
+
+def obtenir_meteo_horaria(lat, lon, data_utc_str=None, mode_online=True):
+    """Consulta temperatura, humitat, pluja, vent, pressió, visibilitat i boira en UTC."""
+    if not mode_online:
+        return None, "Mode Offline actiu"
+    try:
+        vars_horaries = "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,surface_pressure,visibility,weather_code"
+        if data_utc_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_utc_str)):
+            url = crear_url("archive-api", "open-meteo.com", "/v1/archive")
             params = {
-                "latitude": lat,
-                "longitude": lon,
-                "start_date": data_str,
-                "end_date": data_str,
-                "hourly": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,surface_pressure",
-                "timezone": "auto"
+                "latitude": lat, "longitude": lon,
+                "start_date": data_utc_str, "end_date": data_utc_str,
+                "hourly": vars_horaries, "timezone": "UTC"
             }
         else:
-            url = "https://" + "api." + "open-meteo.com" + "/v1/forecast"
+            url = crear_url("api", "open-meteo.com", "/v1/forecast")
             params = {
-                "latitude": lat,
-                "longitude": lon,
-                "hourly": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,surface_pressure",
-                "timezone": "auto",
-                "forecast_days": 1
+                "latitude": lat, "longitude": lon,
+                "hourly": vars_horaries, "timezone": "UTC", "forecast_days": 1
             }
 
-        resposta = requests.get(url, params=params, timeout=10).json()
+        resp = requests.get(url, params=params, timeout=10)
+        if resp.status_code != 200:
+            return None, f"Error HTTP {resp.status_code} d'Open-Meteo"
+        resposta = resp.json()
         if "hourly" in resposta:
             df = pd.DataFrame(resposta["hourly"])
             df["hora_num"] = pd.to_datetime(df["time"]).dt.hour
             return df.set_index("hora_num"), None
-        return None, f"Resposta incompleta d'Open-Meteo: {resposta.get('reason', 'desconegut')}"
+        return None, "Resposta incompleta d'Open-Meteo"
     except Exception as e:
         return None, f"Error de connexió meteorològica: {e}"
 
-def calcular_astronomia(lat, lon, data_hora_str):
+def calcular_astronomia(lat, lon, data_hora_utc_str):
     obs = ephem.Observer()
-    obs.lat, obs.lon, obs.date = str(lat), str(lon), data_hora_str
+    obs.lat, obs.lon, obs.date = str(lat), str(lon), data_hora_utc_str
     alt_sol = math.degrees(ephem.Sun(obs).alt)
     lluna = round(ephem.Moon(obs).phase, 1)
     llum = "☀️ Dia" if alt_sol > 0 else ("🌅 Crepuscle" if alt_sol >= -18 else "🌑 Nit tancada")
     return {"estat_llum_solar": llum, "lluna_il_luminacio_%": lluna}
-
-def obtenir_fenologia(nom_cientific, lat, lon, mes_actual=None, mode_online=True):
-    if not mode_online or not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda"):
-        return "⚪ Sense dades fenològiques"
-    if mes_actual is None:
-        mes_actual = datetime.now().month
-    params = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 50, "date_field": "observed", "interval": "month_of_year"}
-    try:
-        dades = requests.get(f"{BASE_INAT}/observations/histogram", params=params, timeout=8).json().get("results", dict()).get("month_of_year", dict())
-        total = sum(int(v) for v in dades.values())
-        pct = round((int(dades.get(str(mes_actual), 0)) / total * 100), 2) if total > 0 else 0
-        if total < 10:
-            return "ℹ️ Poques dades històriques"
-        return f"⚠️ ANOMALIA MIGRATÒRIA ({pct}%)" if pct < 2.0 else f"✅ Època habitual ({pct}%)"
-    except Exception:
-        return "⚪ Sense dades fenològiques"
 
 def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True):
     punts = [{
@@ -704,7 +801,7 @@ def avaluar_qualitat_prova(confianca, te_data, te_ubicacio, es_audio):
     return "🔴 Baixa (Prioritari)"
 
 def analitzar_coetanietat(df):
-    """Detecta si cada captura coincideix el mateix dia o a <60 min amb altres captures de l'estació."""
+    """Detecta si cada captura coincideix el mateix dia UTC o a <60 min amb altres captures."""
     if df.empty:
         return df
     df = df.copy()
@@ -712,15 +809,15 @@ def analitzar_coetanietat(df):
 
     for idx, row in df.iterrows():
         est = row.get("estacio", "")
-        dt = row.get("data", "")
-        hr = row.get("hora", "")
+        dt = row.get("data_utc", "")
+        hr = row.get("hora_utc", "")
         esp = row.get("especie", "")
 
         if not dt or dt in ("Sense data", "N/D") or not est or est == "Sense ubicació":
             resultats_coetani.append("⚪ Sense data/lloc per creuar")
             continue
 
-        mateix_dia = df[(df["estacio"] == est) & (df["data"] == dt) & (df.index != idx)]
+        mateix_dia = df[(df["estacio"] == est) & (df["data_utc"] == dt) & (df.index != idx)]
         if mateix_dia.empty:
             resultats_coetani.append("🔹 Captura aïllada aquell dia")
             continue
@@ -730,8 +827,8 @@ def analitzar_coetanietat(df):
             h1, m1 = map(int, str(hr).split(":")[:2])
             minuts_1 = h1 * 60 + m1
             for _, r2 in mateix_dia.iterrows():
-                if ":" in str(r2.get("hora", "")):
-                    h2, m2 = map(int, str(r2["hora"]).split(":")[:2])
+                if ":" in str(r2.get("hora_utc", "")):
+                    h2, m2 = map(int, str(r2["hora_utc"]).split(":")[:2])
                     diff = abs((h2 * 60 + m2) - minuts_1)
                     if diff <= 60:
                         relacio = "mateixa espècie" if r2["especie"] == esp else r2["especie"]
@@ -748,13 +845,153 @@ def analitzar_coetanietat(df):
     df["coetani_cronograma"] = resultats_coetani
     return df
 
+def analitzar_evolucio_i_canvis(df):
+    """Analitza l'evolució poblacional, estructura d'edats i espècies noves/desaparegudes entre períodes."""
+    if df.empty:
+        return dict()
+
+    df_valid = df[df["data_utc"].astype(str).str.match(r"^\d{4}-\d{2}-\d{2}$", na=False)].copy()
+    if df_valid.empty:
+        return {"resum": "Calen dates vàlides (YYYY-MM-DD) per calcular l'evolució temporal."}
+
+    df_valid = df_valid.sort_values("data_utc")
+    df_valid["any_mes"] = df_valid["data_utc"].apply(lambda d: str(d)[:7])
+    periodes = sorted(df_valid["any_mes"].unique().tolist())
+
+    resultats = {
+        "periodes": periodes,
+        "evolucio_especies": pd.crosstab(df_valid["any_mes"], df_valid["especie"]),
+        "evolucio_edats": pd.crosstab(df_valid["any_mes"], df_valid["edat_sexe"]),
+        "noves": list(),
+        "desaparegudes": list()
+    }
+
+    if len(periodes) >= 2:
+        meitat = len(periodes) // 2
+        p_antic = set(periodes[:meitat])
+        p_recent = set(periodes[meitat:])
+
+        esp_antigues = set(df_valid[df_valid["any_mes"].isin(p_antic)]["especie"].unique())
+        esp_recents = set(df_valid[df_valid["any_mes"].isin(p_recent)]["especie"].unique())
+
+        resultats["noves"] = sorted(list(esp_recents - esp_antigues))
+        resultats["desaparegudes"] = sorted(list(esp_antigues - esp_recents))
+
+    return resultats
+
+def importar_i_fusionar_externs(df_extern, nom_observador, ruta_local, columnes, mode_online=True):
+    """Normalitza un CSV/Excel d'un altre usuari o estació, l'adapta a UTC i el fusiona."""
+    if df_extern.empty:
+        return 0
+    df_norm = df_extern.copy()
+
+    if "data" in df_norm.columns and "data_utc" not in df_norm.columns:
+        df_norm["data_utc"] = df_norm["data"]
+    if "hora" in df_norm.columns and "hora_utc" not in df_norm.columns:
+        df_norm["hora_utc"] = df_norm["hora"]
+
+    for col in columnes:
+        if col not in df_norm.columns:
+            df_norm[col] = ""
+
+    df_norm["fotograma"] = df_norm["fotograma"].fillna("")
+    df_norm["validacio"] = df_norm["validacio"].replace("", "⏳ Pendent").fillna("⏳ Pendent")
+    if nom_observador:
+        df_norm["notes"] = df_norm["notes"].astype(str).apply(
+            lambda n: f"[Col·laborador: {nom_observador}] {n}" if nom_observador not in n else n
+        )
+
+    df_norm = df_norm[columnes]
+    desar_dades_globals(df_norm, ruta_local, columnes, mode_online=mode_online, sobreescriure=False)
+    return len(df_norm)
+
+def generar_alertes_avançades(df):
+    """Analitza el conjunt global per detectar brots sanitaris, expansió d'invasores i espècies UICN."""
+    alertes = list()
+    if df.empty:
+        return alertes
+
+    inv = df[df["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
+    if not inv.empty:
+        estacions_inv = inv["estacio"].unique().tolist()
+        especies_inv = inv["especie"].unique().tolist()
+        alertes.append(("error", f"🚨 EXPANSIÓ D'INVASORES: Detectades {', '.join(especies_inv)} a {len(estacions_inv)} estació(ns): {', '.join(estacions_inv)}."))
+
+    malalts = df[df["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit", na=False)]
+    if len(malalts) >= 2:
+        alertes.append(("error", f"🩹 ALERTA EPIDEMIOLÒGICA: S'han acumulat {len(malalts)} captures amb símptomes sanitaris o lesions. Cal inspecció veterinària."))
+    elif len(malalts) == 1:
+        alertes.append(("warning", f"🩹 AVÍS SANITARI: 1 individu detectat amb possible afectació física ({malalts.iloc[0]['especie']} a {malalts.iloc[0]['estacio']})."))
+
+    amenacades = df[df["estat_uicn"].astype(str).str.contains("⚠️", na=False)]
+    if not amenacades.empty:
+        esp_prot = amenacades["especie"].unique().tolist()
+        alertes.append(("warning", f"🛡️ FAUNA PROTEGIDA / AMENAÇADA (UICN): Presència confirmada de {', '.join(esp_prot)}."))
+
+    pluja_num = pd.to_numeric(df["pluja_mm"], errors="coerce")
+    vent_num = pd.to_numeric(df["vent_kmh"], errors="coerce")
+    if (pluja_num > 5.0).any() or (vent_num > 40.0).any():
+        alertes.append(("info", "⛈️ ACTIVITAT EN METEOROLOGIA ADVERSA: S'han registrat moviments de fauna durant episodis de pluja intensa o vent fort."))
+
+    return alertes
+
+def predir_activitat_fauna(df, hora_objectiu, temp_objectiu, estacio_filtre="Totes"):
+    """Model predictiu basat en similitud ambiental i freqüència històrica multi-estació."""
+    if df.empty:
+        return pd.DataFrame()
+
+    dades = df.copy()
+    if estacio_filtre != "Totes":
+        dades_est = dades[dades["estacio"] == estacio_filtre]
+        if len(dades_est) >= 3:
+            dades = dades_est
+
+    dades = dades[~dades["especie"].isin(["Indeterminat", "Desconeguda", ""])]
+    if dades.empty:
+        return pd.DataFrame()
+
+    puntuacions = dict()
+    for _, row in dades.iterrows():
+        esp = row["especie"]
+        pes = 1.0
+
+        if ":" in str(row.get("hora_utc", "")):
+            try:
+                h_reg = int(str(row["hora_utc"]).split(":")[0])
+                diff_h = min(abs(h_reg - hora_objectiu), 24 - abs(h_reg - hora_objectiu))
+                pes += max(0.0, (6 - diff_h) * 0.4)
+            except Exception:
+                pass
+
+        try:
+            t_reg = float(row["temp_c"])
+            diff_t = abs(t_reg - temp_objectiu)
+            pes += max(0.0, (10.0 - diff_t) * 0.15)
+        except Exception:
+            pass
+
+        puntuacions[esp] = puntuacions.get(esp, 0.0) + pes
+
+    total_pes = sum(puntuacions.values())
+    llista_pred = list()
+    for esp, pts in sorted(puntuacions.items(), key=lambda x: x[1], reverse=True):
+        prob = round((pts / total_pes) * 100, 1)
+        nivell = "🟢 Molt Alta" if prob >= 35 else ("🟡 Moderada" if prob >= 15 else "⚪ Baixa")
+        llista_pred.append({
+            "Espècie": esp,
+            "Probabilitat estimada (%)": prob,
+            "Índex d'activitat": nivell
+        })
+
+    return pd.DataFrame(llista_pred)
+
 def convertir_a_darwin_core(df):
-    """Transforma el DataFrame al format estàndard internacional Darwin Core (GBIF)."""
+    """Transforma el DataFrame al format estàndard internacional Darwin Core (GBIF) en UTC."""
     if df.empty:
         return pd.DataFrame()
     dwc = pd.DataFrame()
     dwc["occurrenceID"] = [
-        f"urn:bioguardia:cat:{row.get('data', 'nodate')}:{idx+1}"
+        f"urn:bioguardia:cat:{row.get('data_utc', 'nodate')}:{idx+1}"
         for idx, (_, row) in enumerate(df.iterrows())
     ]
     dwc["basisOfRecord"] = df["sensor"].apply(
@@ -763,7 +1000,7 @@ def convertir_a_darwin_core(df):
     dwc["scientificName"] = df["nom_cientific"]
     dwc["vernacularName"] = df["especie"]
     dwc["eventDate"] = df.apply(
-        lambda r: f"{r['data']}T{r['hora']}:00" if r["data"] != "Sense data" and r["hora"] != "Sense hora" else r["data"],
+        lambda r: f"{r['data_utc']}T{r['hora_utc']}:00Z" if r["data_utc"] != "Sense data" and r["hora_utc"] != "Sense hora" else r["data_utc"],
         axis=1
     )
     dwc["locality"] = df["estacio"]
