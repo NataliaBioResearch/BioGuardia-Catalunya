@@ -482,7 +482,7 @@ def geolocalitzar_ubicacio(text_ubicacio, lat_defecte, lon_defecte, mode_online=
     if mode_online:
         try:
             nom_net = re.sub(r"[_-]", " ", str(text_ubicacio)).strip()
-            url = "https://" + "open-meteo.com" + "/v1/search"
+            url = "https://" + "geocoding-api." + "open-meteo.com" + "/v1/search"
             res = requests.get(url, params={"name": nom_net, "count": 1, "language": "ca"}, timeout=6).json()
             if res.get("results"):
                 r = res["results"][0]
@@ -496,7 +496,7 @@ def connectar_google_sheets(mode_online=True):
     if not mode_online or "gcp_service_account" not in st.secrets or "GOOGLE_SHEET_URL" not in st.secrets:
         return None
     try:
-        base_google = "https://" + "googleapis.com" + "/auth/"
+        base_google = "https://" + "www." + "googleapis.com" + "/auth/"
         ambits = [base_google + "spreadsheets", base_google + "drive"]
         creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=ambits)
         gc = gspread.authorize(creds)
@@ -562,7 +562,7 @@ def obtenir_meteo_horaria(lat, lon, data_str=None, mode_online=True):
         return None, "Mode Offline actiu (sense consulta meteorològica)"
     try:
         if data_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_str)):
-            url = "https://" + "open-meteo.com" + "/v1/archive"
+            url = "https://" + "archive-api." + "open-meteo.com" + "/v1/archive"
             params = {
                 "latitude": lat,
                 "longitude": lon,
@@ -572,7 +572,7 @@ def obtenir_meteo_horaria(lat, lon, data_str=None, mode_online=True):
                 "timezone": "auto"
             }
         else:
-            url = "https://" + "open-meteo.com" + "/v1/forecast"
+            url = "https://" + "api." + "open-meteo.com" + "/v1/forecast"
             params = {
                 "latitude": lat,
                 "longitude": lon,
