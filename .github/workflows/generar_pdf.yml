@@ -12,16 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Convertir Markdown + CSS a PDF
-        uses: baileyjm02/markdown-to-pdf@v1
-        with:
-          input_path: docs/report.md
-          output_dir: docs
-          stylesheet: docs/estil_pdf.css
-      - name: Desar PDF generat al repositori
+      - name: Instal·lar Pandoc i WeasyPrint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc weasyprint
+      - name: Compilar Markdown + CSS a PDF
+        run: |
+          pandoc docs/report.md -o docs/report.pdf --css=docs/estil_pdf.css --pdf-engine=weasyprint --resource-path=docs
+      - name: Desar PDF al repositori
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
-          git add docs/*.pdf
-          git commit -m "Actualitza Report PDF automàticament" || exit 0
+          git add docs/report.pdf
+          git commit -m "Genera report.pdf automàticament" || exit 0
           git push
