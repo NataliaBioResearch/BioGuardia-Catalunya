@@ -9,6 +9,8 @@ from streamlit_geolocation import streamlit_geolocation
 from core.connectors import (
     extreure_data_hora_clip,
     convertir_local_a_utc,
+    normalitzar_nom_catala,
+    obtenir_gbif_taxon_key,
     identificar_especie_ia,
     geolocalitzar_ubicacio,
     classificar_origen_i_migracio,
@@ -65,10 +67,11 @@ RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 COLUMNES = [
     "fotograma", "validacio", "qualitat_prova", "estacio", "lat", "lon",
     "risc_territorial", "data_utc", "hora_utc", "sensor", "grup_taxonomic",
-    "especie", "nom_cientific", "individu_id", "confianca_ia", "estat_ecologic",
-    "estat_uicn", "accio", "agrupacio", "edat_sexe", "estat_sanitari",
-    "coetani_cronograma", "fenologia", "llum", "lluna_%", "fenomen_meteo",
-    "temp_c", "humitat_%", "pluja_mm", "vent_kmh", "pressio_hpa", "notes"
+    "especie", "nom_cientific", "gbif_key", "individu_id", "confianca_ia",
+    "estat_ecologic", "estat_uicn", "accio", "agrupacio", "edat_sexe",
+    "estat_sanitari", "coetani_cronograma", "fenologia", "llum", "lluna_%",
+    "fenomen_meteo", "temp_c", "humitat_%", "pluja_mm", "vent_kmh",
+    "pressio_hpa", "notes"
 ]
 
 CONFIG_TAULA = {
@@ -190,8 +193,9 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
             except Exception:
                 pass
 
-    nom_comu = det_dict.get("nom_comu", "Desconeguda")
     nom_cien = det_dict.get("nom_cientific", "Desconeguda")
+    nom_comu = normalitzar_nom_catala(det_dict.get("nom_comu", "Desconeguda"), nom_cien)
+    gbif_key = obtenir_gbif_taxon_key(nom_cien, mode_online=mode_online)
     confianca = det_dict.get("confianca", "Mitjana")
     notes_raw = det_dict.get("notes", "")
     es_audio = ("acústica" in notes_raw.lower() and "visual" not in notes_raw.lower()) or ("Ecosó" in sensor) or ("Radiofreqüència" in sensor)
@@ -226,6 +230,7 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
         "grup_taxonomic": grup_tax,
         "especie": nom_comu,
         "nom_cientific": nom_cien,
+        "gbif_key": gbif_key,
         "individu_id": netejar_valor(det_dict.get("individu_id")) or "Sense ID",
         "confianca_ia": confianca,
         "estat_ecologic": estat_eco,
@@ -418,19 +423,24 @@ with tab1:
         if st.session_state.soroll_descartat > 0:
             st.caption(f"🔇 Filtre anti-soroll: s'han omès **{st.session_state.soroll_descartat}** fragments buits de vent/pluja.")
 
+        # Alertes clicables / desplegables per inspeccionar directament els registres afectats
         invasores = df_res[df_res["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
         sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit", na=False)]
         dubtes = df_res[df_res["confianca_ia"].isin(["Baixa", "Mitjana"]) | (df_res["especie"] == "Indeterminat")]
         persones = df_res[df_res["especie"].astype(str).str.contains("RGPD|Humà", na=False)]
 
         if not invasores.empty:
-            st.error(f"🚨 **ALERTA D'ESPÈCIE INVASORA / EXÒTICA:** S'han detectat **{len(invasores)} registres** d'espècies invasores!")
+            with st.expander(f"🚨 ALERTA D'ESPÈCIE INVASORA / EXÒTICA ({len(invasores)} registre/s) — Clica per veure els detalls", expanded=False):
+                st.dataframe(invasores, column_config=CONFIG_TAULA, use_container_width=True)
         if not sanitari_alerta.empty:
-            st.error(f"🩹 **ALERTA SANITÀRIA DE FAUNA:** S'ha detectat **{len(sanitari_alerta)} individu(s)** amb possibles lesions o afectació del pelatge!")
+            with st.expander(f"🩹 ALERTA SANITÀRIA DE FAUNA ({len(sanitari_alerta)} individu/s) — Clica per inspeccionar", expanded=False):
+                st.dataframe(sanitari_alerta, column_config=CONFIG_TAULA, use_container_width=True)
         if not persones.empty:
-            st.info(f"🔒 **PRIVACITAT RGPD:** S'han anonimitzat automàticament **{len(persones)} captures** amb presència humana.")
+            with st.expander(f"🔒 PRIVACITAT RGPD ({len(persones)} captures anonimitzades) — Clica per verificar", expanded=False):
+                st.dataframe(persones, column_config=CONFIG_TAULA, use_container_width=True)
         if not dubtes.empty:
-            st.warning(f"⚠️ **REVISIÓ HUMANA RECOMANADA:** Hi ha **{len(dubtes)} deteccions amb confiança baixa/mitjana o indeterminades**. Revisa-les a la Pestanya 2.")
+            with st.expander(f"⚠️ REVISIÓ HUMANA RECOMANADA ({len(dubtes)} deteccions) — Clica per revisar", expanded=False):
+                st.dataframe(dubtes, column_config=CONFIG_TAULA, use_container_width=True)
         for av in st.session_state.avisos_meteo:
             st.warning(f"🌦️ **Avís meteorològic:** {av}")
 
@@ -443,12 +453,15 @@ with tab2:
     if not df_g.empty:
         alertes_globals = generar_alertes_avançades(df_g)
         for tipus_alerta, msg_alerta in alertes_globals:
-            if tipus_alerta == "error":
-                st.error(msg_alerta)
-            elif tipus_alerta == "warning":
-                st.warning(msg_alerta)
-            else:
-                st.info(msg_alerta)
+            with st.expander(f"{msg_alerta} (Clica per desplegar registres vinculats)", expanded=False):
+                if "INVASORES" in msg_alerta:
+                    st.dataframe(df_g[df_g["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)].drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
+                elif "SANITARI" in msg_alerta or "EPIDEMIOLÒGICA" in msg_alerta:
+                    st.dataframe(df_g[df_g["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit", na=False)].drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
+                elif "UICN" in msg_alerta:
+                    st.dataframe(df_g[df_g["estat_uicn"].astype(str).str.contains("⚠️", na=False)].drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
+                else:
+                    st.dataframe(df_g.drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
 
     with st.expander("🤝 Xarxa Col·laborativa: Incorporar i agrupar registres d'altres estacions o usuaris"):
         st.write("Puja fitxers CSV o Excel (`.xlsx`) d'altres càmeres, anys o investigadors per analitzar l'evolució conjunta.")
@@ -534,6 +547,9 @@ with tab2:
         pct_solitari = round((n_solitari / total_reg * 100), 1) if total_reg > 0 else 0.0
         pct_grup = round(100.0 - pct_solitari, 1) if total_reg > 0 else 0.0
 
+        n_cries = df_filtrat["edat_sexe"].astype(str).str.contains("Cria|Immadur", case=False, na=False).sum()
+        taxa_naixements = round((n_cries / total_reg * 100), 1) if total_reg > 0 else 0.0
+
         freqs = df_filtrat["nom_cientific"].value_counts()
         shannon_h = 0.0
         if total_reg > 0:
@@ -547,7 +563,7 @@ with tab2:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
         m2.metric("Solitari vs. Grup", f"{pct_solitari}% / {pct_grup}%")
-        m3.metric("Índex Shannon (H')", f"{shannon_h:.2f}")
+        m3.metric("Shannon (H') / Taxa Cries", f"{shannon_h:.2f} / {taxa_naixements}%")
         m4.metric("Temp. mitjana (UTC)", temp_mitjana)
 
         st.divider()
@@ -574,7 +590,7 @@ with tab2:
             f"* **Espècies que apareixen de nou:** {noves_txt}\n"
             f"* **Espècies que deixen d'aparèixer:** {desap_txt}\n"
             f"* **Alertes de migradores fora de temporada:** {len(migradores_fora)} registre(s)\n"
-            f"* **Reproducció (Cries/Immadurs detectats):** {df_filtrat['edat_sexe'].astype(str).str.contains('Cria|Immadur', case=False, na=False).sum()} cites"
+            f"* **Taxa de reproducció / naixements:** {taxa_naixements}% ({n_cries} cites amb cries/immadurs)"
         )
 
         st.divider()
@@ -672,12 +688,12 @@ with tab2:
             st.success("✅ Canvis de validació desats correctament!")
 
         st.divider()
-        st.markdown("#### 📤 Exportació de Dades i Estàndards Científics")
-        col_d1, col_d2, col_d3 = st.columns(3)
+        st.markdown("#### 📤 Exportació de Dades, Estàndard GBIF i Dossier Científic")
+        col_d1, col_d2, col_d3, col_d4 = st.columns(4)
         with col_d1:
             csv_desc = df_editat.to_csv(index=False).encode("utf-8")
             st.download_button(
-                label="⬇️ Descarregar CSV (UTC)",
+                label="⬇️ CSV Complet (UTC)",
                 data=csv_desc,
                 file_name=f"bioguardia_utc_{datetime.now().strftime('%Y%m%d')}.csv",
                 mime="text/csv",
@@ -689,7 +705,7 @@ with tab2:
             with pd.ExcelWriter(buffer_excel, engine="openpyxl") as writer:
                 df_editat.to_excel(writer, index=False, sheet_name="Registre_Fauna_UTC")
             st.download_button(
-                label="📊 Descarregar Excel (.xlsx)",
+                label="📊 Excel (.xlsx)",
                 data=buffer_excel.getvalue(),
                 file_name=f"bioguardia_utc_{datetime.now().strftime('%Y%m%d')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -700,10 +716,39 @@ with tab2:
             df_dwc = convertir_a_darwin_core(df_editat)
             dwc_csv = df_dwc.to_csv(index=False).encode("utf-8")
             st.download_button(
-                label="🌍 Exportar Darwin Core (GBIF)",
+                label="🌍 Darwin Core (GBIF)",
                 data=dwc_csv,
                 file_name=f"bioguardia_darwin_core_{datetime.now().strftime('%Y%m%d')}.csv",
                 mime="text/csv",
+                use_container_width=True
+            )
+
+        with col_d4:
+            taula_html = df_editat.to_html(index=False)
+            dossier_html = f"""<html><head><meta charset="utf-8"><style>
+            body{{font-family:sans-serif;padding:24px;color:#1e293b;}}
+            h1{{color:#064e3b;border-bottom:3px solid #0d9488;}}
+            table{{border-collapse:collapse;width:100%;font-size:11px;}}
+            th{{background:#064e3b;color:white;padding:6px;}}
+            td{{border:1px solid #cbd5e1;padding:5px;}}
+            </style></head><body>
+            <h1>🌿 Dossier Científic BioGuardia Catalunya</h1>
+            <p><b>Àmbit:</b> {filtre_estacio} | <b>Perfil:</b> {perfil_seleccio} | <b>Data generació (UTC):</b> {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}Z</p>
+            <ul>
+                <li><b>Total captures:</b> {total_reg} ({df_filtrat['nom_cientific'].nunique()} espècies úniques)</li>
+                <li><b>Índex de diversitat de Shannon (H'):</b> {shannon_h:.2f}</li>
+                <li><b>Estructura social:</b> {pct_solitari}% solitari vs. {pct_grup}% grup/cries</li>
+                <li><b>Taxa de reproducció (cries):</b> {taxa_naixements}%</li>
+                <li><b>Temperatura mitjana registrada:</b> {temp_mitjana}</li>
+            </ul>
+            <h2>Registre Detallat de Cites (UTC)</h2>
+            {taula_html}
+            </body></html>""".encode("utf-8")
+            st.download_button(
+                label="📄 Dossier Complet (HTML/PDF)",
+                data=dossier_html,
+                file_name=f"dossier_bioguardia_{datetime.now().strftime('%Y%m%d')}.html",
+                mime="text/html",
                 use_container_width=True
             )
 
