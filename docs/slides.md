@@ -8,7 +8,8 @@ style: |
     font-family: 'DejaVu Sans', 'Segoe UI', Roboto, Arial, sans-serif;
     background-color: #f8fafc;
     color: #1e293b;
-    padding: 36px 50px;
+    padding: 32px 46px;
+    font-size: 22px;
   }
   section.lead {
     background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
@@ -17,66 +18,84 @@ style: |
   }
   section.lead h1 {
     color: #ffffff;
-    font-size: 2.3em;
+    font-size: 2.2em;
     border-bottom: none;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
+  }
+  section.lead h2 {
+    color: #a7f3d0;
+    font-size: 1.25em;
+    font-weight: normal;
+    margin-top: 0;
+    margin-bottom: 24px;
   }
   section.lead p {
-    color: #d1fae5;
-    font-size: 1.15em;
+    color: #ecfdf5;
+    font-size: 0.95em;
   }
   h1 {
     color: #064e3b;
     border-bottom: 3px solid #0d9488;
-    padding-bottom: 6px;
-    font-size: 1.55em;
+    padding-bottom: 5px;
+    font-size: 1.45em;
     margin-top: 0;
+    margin-bottom: 14px;
   }
   h2 {
     color: #0f766e;
-    font-size: 1.08em;
+    font-size: 1.02em;
+    margin-top: 4px;
     margin-bottom: 6px;
+  }
+  ul, ol {
+    margin-top: 4px;
+    margin-bottom: 6px;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 5px;
+    line-height: 1.32;
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.76em;
-    margin-top: 10px;
+    font-size: 0.72em;
+    margin-top: 4px;
   }
   th {
     background-color: #064e3b;
     color: white;
-    padding: 7px 9px;
+    padding: 6px 8px;
     text-align: left;
   }
   td {
     border: 1px solid #cbd5e1;
-    padding: 6px 9px;
+    padding: 5px 8px;
   }
   tr:nth-child(even) { background-color: #f1f5f9; }
   .cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 24px;
+    gap: 22px;
     align-items: start;
   }
   .card {
     background: white;
     border-left: 4px solid #0d9488;
-    padding: 12px 16px;
+    padding: 11px 15px;
     border-radius: 8px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-    font-size: 0.82em;
+    font-size: 0.78em;
   }
   .cite {
-    font-size: 0.65em;
+    font-size: 0.60em;
     color: #64748b;
-    margin-top: 12px;
+    margin-top: 10px;
   }
   img {
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.12);
-    max-height: 340px;
+    max-height: 330px;
     width: 100%;
     object-fit: contain;
   }
@@ -122,7 +141,7 @@ Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; K
 # 2. Arquitectura Dual: Edge CNN vs. Transformer
 
 <div class="cols">
-<div>
+<div class="card">
 
 ## 📴 Mode Offline / Edge (*Baseline*)
 * **Model:** CNN local (`MobileNetV3-Small`) + anàlisi HSV (dia/crepuscle/nit).
@@ -161,10 +180,10 @@ Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al
 | **Baseline 2: CNN Edge** | 41,7% | 0,417 | 0,389 |
 | **Transformer Multimodal** | **91,7%** | **0,917** | **0,889** |
 
-<div class="card" style="margin-top: 12px;">
+<div class="card" style="margin-top: 10px;">
 
 ## 🎯 Predicció Bioclimàtica (5-Fold CV)
-* **Random Forest** i **MLP** assoleixen **F₁ > 0,88** segons hora UTC, temperatura i humitat.
+* **Random Forest** i **MLP** assoleixen **F1 > 0,88** segons hora UTC, temperatura i humitat.
 * Salt de **+50 punts** per identificació acústica pura (*Merla*) i filtratge de soroll.
 
 </div>
@@ -181,11 +200,11 @@ Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al
 # 4. Plataforma Interactiva i Valor Aplicat
 
 <div class="cols">
-<div>
+<div class="card">
 
 ## 🏛️ Gestió Ambiental i Recerca
-* **Alertes desplegables:** Espècies invasores, migradores fora de temporada, lesions/sarna i fauna protegida (UICN).
-* **Indicadors ecològics:** Índex de **Shannon ($H'$)**, **taxa de reproducció (% cries)**, noves aparicions/absències i risc viari (OSM).
+* **Alertes desplegables:** Espècies invasores, migradores fora de temporada, anomalies físiques o patologies visibles i fauna protegida (UICN).
+* **Indicadors ecològics:** Índex de **Shannon (H')**, **taxa de reproducció (% cries)**, noves aparicions/absències i risc viari (OSM).
 * **Col·laboració i Estàndards:** Xarxa multi-usuari, filtres modulables i exportació **Darwin Core (GBIF)** / **Camtrap DP**.
 
 </div>
