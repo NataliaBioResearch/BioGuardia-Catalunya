@@ -267,20 +267,25 @@ with st.sidebar:
     mode_cascada = mode_execucio.startswith("⚡")
 
     tipus_sensor = st.selectbox(
+        tipus_sensor = st.selectbox(
         "Modalitat de Sensor / Font:",
         options=[
             "📷 Càmera Òptica / Infrarojos",
             "🌡️ Càmera Tèrmica (Infraroig llunyà)",
-            "📡 Radiofreqüència / Telemetria (VHF-GPS)",
-            "🎙️ Ecosó / Gravadora Bioacústica"
+            "🎙️ Ecosó / Gravadora Bioacústica (Aus/Amfibis)",
+            "🦇 Detector d'Ultrasons / Ratpenats (kHz)",
+            "🐋 Hidròfon / Bioacústica Marina (Cetacis)",
+            "📡 Radiofreqüència / Telemetria (VHF-GPS / PIT-RFID)",
+            "🧬 ADN Ambiental (eDNA / Metabarcoding)",
+            "🐾 Rastres Indirectes / Transecte (Petjades/Excrements)"
         ]
     )
 
-    fus_origen = st.selectbox(
-        "Fus horari de la càmera (es convertirà a UTC):",
-        options=["Europe/Madrid", "UTC", "Atlantic/Canary"],
+    visibilitat_defecte = st.radio(
+        "Privacitat de les dades de l'estudi:",
+        options=["🌐 Compartit (Xarxa Comuna)", "🔒 Privat (Estudi Confidencial)"],
         index=0,
-        help="Converteix l'hora impresa a la càmera a UTC per evitar canvis d'horari d'estiu/hivern."
+        help="Els registres privats es mantenen només a la teva sessió fins que decideixis compartir-los."
     )
 
     st.divider()
@@ -462,6 +467,8 @@ with tab1:
 with tab2:
     st.subheader("📊 Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+    if "registres_privats" in st.session_state and not st.session_state.registres_privats.empty:
+        df_g = pd.concat([df_g, st.session_state.registres_privats], ignore_index=True)
 
     if not df_g.empty:
         alertes_globals = generar_alertes_avançades(df_g)
@@ -573,12 +580,25 @@ with tab2:
         temp_numerica = pd.to_numeric(df_filtrat["temp_c"], errors="coerce")
         temp_mitjana = f"{round(temp_numerica.mean(), 1)} °C" if not temp_numerica.dropna().empty else "N/D"
 
+        dates_valides = pd.to_datetime(df_filtrat["data_utc"], errors="coerce").dropna()
+        dies_actius = max(1, (dates_valides.max() - dates_valides.min()).days + 1) if not dates_valides.empty else 1
+        rai_100 = round((total_reg / dies_actius) * 100, 1) if total_reg > 0 else 0.0
+        
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
         m2.metric("Solitari vs. Grup", f"{pct_solitari}% / {pct_grup}%")
         m3.metric("Shannon (H') / Taxa Cries", f"{shannon_h:.2f} / {taxa_naixements}%")
         m4.metric("Temp. mitjana (UTC)", temp_mitjana)
 
+individus_unics = sorted([i for i in df_filtrat["individu_id"].dropna().unique() if i not in ("", "Sense ID", "Indeterminat")])
+if individus_unics:
+    with st.expander("🆔 Seguiment Individual (Marques físiques, PIT-RFID ratpenats o Signatures vocals)"):
+        ind_sel = st.selectbox("Selecciona un individu identificat:", individus_unics)
+        df_ind = df_filtrat[df_filtrat["individu_id"] == ind_sel].sort_values(["data_utc", "hora_utc"])
+        st.write(f"**Total recaptures de `{ind_sel}`:** {len(df_ind)} registre(s) en {df_ind['estacio'].nunique()} estació(ns).")
+        st.dataframe(df_ind[["data_utc", "hora_utc", "estacio", "especie", "freq_khz", "accio", "estat_sanitari", "notes"]], hide_index=True, use_container_width=True)
+
+        
         st.divider()
         st.markdown("#### 🧬 Evolució Poblacional, Estructura d'Edats i Canvis de Comunitat")
         evo = analitzar_evolucio_i_canvis(df_filtrat)
@@ -683,22 +703,29 @@ with tab2:
         df_per_editar.loc[~df_per_editar["validacio"].isin(["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"]), "validacio"] = "⏳ Pendent"
 
         df_editat = st.data_editor(
-            df_per_editar,
-            column_config={
-                "validacio": st.column_config.SelectboxColumn(
-                    "Validació Experta",
-                    options=["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"],
-                    required=True
-                )
-            },
-            use_container_width=True,
-            key="editor_validacio"
-        )
+    df_per_editar,
+    column_config={
+        "validacio": st.column_config.SelectboxColumn("Validació Experta", options=["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"], required=True),
+        "visibilitat": st.column_config.SelectboxColumn("Visibilitat", options=["🌐 Compartit (Xarxa Comuna)", "🔒 Privat (Estudi Confidencial)"], required=True)
+    },
+    use_container_width=True,
+    key="editor_validacio"
+)
 
-        if st.button("💾 Desar canvis de validació"):
-            df_g.update(df_editat)
-            desar_dades_globals(df_g[COLUMNES], RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
-            st.success("✅ Canvis de validació desats correctament!")
+if st.button("💾 Desar i sincronitzar validacions"):
+    df_g.update(df_editat)
+    compartits = df_g[df_g["visibilitat"].astype(str).str.startswith("🌐")]
+    privats = df_g[df_g["visibilitat"].astype(str).str.startswith("🔒")]
+    st.session_state.registres_privats = privats[COLUMNES].copy()
+    desar_dades_globals(compartits[COLUMNES], RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
+    st.success(f"✅ Sincronitzat: {len(compartits)} registres compartits a la xarxa comuna i {len(privats)} mantinguts en privat!")
+
+enmascarar_coords = st.checkbox("🛡️ Arrodonir coordenades (quadrícula ~1 km) per a espècies amenaçades (UICN) o registres privats en exportar", value=True)
+df_export = df_editat.copy()
+if enmascarar_coords:
+    mask_sensible = df_export["visibilitat"].astype(str).str.startswith("🔒") | df_export["estat_uicn"].astype(str).str.contains("⚠️", na=False)
+    df_export.loc[mask_sensible, "lat"] = pd.to_numeric(df_export.loc[mask_sensible, "lat"], errors="coerce").round(2)
+    df_export.loc[mask_sensible, "lon"] = pd.to_numeric(df_export.loc[mask_sensible, "lon"], errors="coerce").round(2)
 
         st.divider()
         st.markdown("#### 📤 Exportació de Dades, Estàndard GBIF i Dossier Científic")
