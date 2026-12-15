@@ -213,6 +213,11 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
     else:
         estat_eco, feno = classificar_origen_i_migracio(nom_cien, 41.8, 1.5, dict(), mes_actual=mes_obs, mode_online=mode_online)
 
+    norm_data = verificar_normativa_per_data(nom_cien, lat_final or 41.8, lon_final or 1.5, data_utc_str=data_utc, mode_online=mode_online)
+    if norm_data and "Autòctona" in estat_eco:
+        estat_eco = norm_data
+
+    
     qualitat = avaluar_qualitat_prova(
         confianca=confianca,
         te_data=bool(data_utc and hora_utc),
@@ -445,7 +450,7 @@ with tab1:
 
         # Alertes clicables / desplegables per inspeccionar directament els registres afectats
         invasores = df_res[df_res["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
-        sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit", na=False)]
+        sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit|Anomalia|Patologia|Traumatisme|Malformació", na=False)]
         dubtes = df_res[df_res["confianca_ia"].isin(["Baixa", "Mitjana"]) | (df_res["especie"] == "Indeterminat")]
         persones = df_res[df_res["especie"].astype(str).str.contains("RGPD|Humà", na=False)]
 
@@ -771,6 +776,16 @@ with tab2:
                 mime="text/html",
                 use_container_width=True
             )
+            
+        with col_d5:
+    df_cdp = convertir_a_camtrap_dp(df_editat)
+    st.download_button(
+        label="🇪🇺 Camtrap DP (CSV)",
+        data=df_cdp.to_csv(index=False).encode("utf-8"),
+        file_name=f"camtrap_dp_observations_{datetime.now().strftime('%Y%m%d')}.csv",
+        mime="text/csv",
+        use_container_width=True
+    )
 
 with tab3:
     st.subheader("🧪 Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
