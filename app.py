@@ -69,13 +69,12 @@ os.makedirs("data/registre_global", exist_ok=True)
 RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 
 COLUMNES = [
-    "fotograma", "validacio", "qualitat_prova", "estacio", "lat", "lon",
-    "risc_territorial", "data_utc", "hora_utc", "sensor", "grup_taxonomic",
-    "especie", "nom_cientific", "gbif_key", "individu_id", "confianca_ia",
-    "estat_ecologic", "estat_uicn", "accio", "agrupacio", "edat_sexe",
-    "estat_sanitari", "coetani_cronograma", "fenologia", "llum", "lluna_%",
-    "fenomen_meteo", "temp_c", "humitat_%", "pluja_mm", "vent_kmh",
-    "pressio_hpa", "notes"
+    "fotograma", "validacio", "visibilitat", "qualitat_prova", "estacio", "lat", "lon",
+    "entorn_osm", "data_utc", "hora_utc", "especie", "nom_cientific", "gbif_key",
+    "grup_taxonomic", "estat_uicn", "individu_id", "freq_khz", "accio", "agrupacio", "edat_sexe",
+    "estat_sanitari", "estat_ecologic", "fenologia", "sensor", "confianca_ia",
+    "franja_llum", "temp_c", "humitat_%", "pluja_mm", "vent_kmh", "pressio_hpa",
+    "fenomen_meteo", "lluna_%", "notes"
 ]
 
 CONFIG_TAULA = {
@@ -127,140 +126,129 @@ def calcular_estacio_i_dia(data_str):
     except Exception:
         return "Desconeguda", "Desconegut", "Desconegut"
 
-def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name, radi_km, mode_online=True, fus_origen="Europe/Madrid"):
-    ubicacio_neta = netejar_valor(det_dict.get("ubicacio"))
-    estacio_barra = netejar_valor(estacio_def)
-
-    if ubicacio_neta:
-        estacio_final = ubicacio_neta
-        lat_final, lon_final = geolocalitzar_ubicacio(ubicacio_neta, lat_def, lon_def, mode_online=mode_online)
-    elif estacio_barra:
-        estacio_final = estacio_barra
-        lat_final, lon_final = geolocalitzar_ubicacio(estacio_barra, lat_def, lon_def, mode_online=mode_online)
-    else:
-        estacio_final = "Sense ubicació"
-        lat_final, lon_final = lat_def, lon_def
-
-    te_coords = (lat_final is not None and lon_final is not None)
-    data_raw = netejar_valor(det_dict.get("data"))
-    hora_raw = netejar_valor(det_dict.get("hora"))
-
-    if data_raw and hora_raw:
-        if fus_origen == "UTC":
-            data_utc, hora_utc = data_raw, hora_raw
-        else:
-            data_utc, hora_utc = convertir_local_a_utc(data_raw, hora_raw, fus_origen=fus_origen)
-    else:
-        data_utc, hora_utc = data_raw, hora_raw
-
-    temp_c = None
-    humitat = None
-    pluja = None
-    vent = None
-    pressio = None
-    fenomen_meteo = "⚪ N/D"
-    lluna_pct = None
-    llum_final = det_dict.get("franja_llum") or "⚪ Desconeguda"
-    mes_obs = None
-
-    if data_utc:
-        try:
-            mes_obs = int(data_utc.split("-")[1])
-        except Exception:
-            mes_obs = None
-
-    if te_coords and data_utc and hora_utc:
-        try:
-            astro = calcular_astronomia(lat_final, lon_final, f"{data_utc} {hora_utc}:00")
-            llum_final = astro["estat_llum_solar"]
-            lluna_pct = astro["lluna_il_luminacio_%"]
-        except Exception:
-            pass
-
-        df_meteo, err_meteo = obtenir_meteo_horaria(lat_final, lon_final, data_utc_str=data_utc, mode_online=mode_online)
-        if err_meteo and err_meteo not in st.session_state.avisos_meteo:
-            st.session_state.avisos_meteo.append(err_meteo)
-
-        if df_meteo is not None:
-            try:
-                h_num = max(0, min(23, int(hora_utc.split(":")[0])))
-                if h_num in df_meteo.index:
-                    meteo = df_meteo.loc[h_num]
-                    temp_c = round(float(meteo["temperature_2m"]), 1)
-                    humitat = int(meteo["relative_humidity_2m"])
-                    pluja = round(float(meteo["precipitation"]), 1)
-                    vent = round(float(meteo["wind_speed_10m"]), 1)
-                    pressio = int(round(float(meteo["surface_pressure"])))
-                    vis_m = meteo.get("visibility", 10000)
-                    codi_wmo = meteo.get("weather_code", 0)
-                    fenomen_meteo = interpretar_codi_wmo(codi_wmo, vis_m)
-            except Exception:
-                pass
-
-    nom_cien = det_dict.get("nom_cientific", "Desconeguda")
-    nom_comu = normalitzar_nom_catala(det_dict.get("nom_comu", "Desconeguda"), nom_cien)
+def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_fitxer, sensor_etiqueta, fus_horari, mode_online, visibilitat_defecte="🌐 Compartit (Xarxa Comuna)"):
+    nom_comu_brut = deteccio.get("nom_comu", "Desconeguda")
+    nom_cien = deteccio.get("nom_cientific", "Indeterminat")
+    nom_comu = normalitzar_nom_catala(nom_comu_brut, nom_cien)
     gbif_key = obtenir_gbif_taxon_key(nom_cien, mode_online=mode_online)
-    confianca = det_dict.get("confianca", "Mitjana")
-    notes_raw = det_dict.get("notes", "")
-    es_audio = ("acústica" in notes_raw.lower() and "visual" not in notes_raw.lower()) or ("Ecosó" in sensor) or ("Radiofreqüència" in sensor)
 
-    grup_tax, estat_uicn = obtenir_info_taxon_uicn(nom_cien, mode_online=mode_online)
-    risc_osm = analitzar_entorn_osm(lat_final, lon_final, mode_online=mode_online) if te_coords else "⚪ Sense coordenades"
+    conf = deteccio.get("confianca", "Mitjana")
+    accio = deteccio.get("accio", "No especificada")
+    agrupacio = deteccio.get("agrupacio", "Indeterminat")
+    edat_sexe = deteccio.get("edat_sexe", "Indeterminat")
+    estat_sanitari = deteccio.get("estat_sanitari", "✅ Sa / Normal")
+    individu_id = deteccio.get("individu_id") or "Sense ID"
+    freq_khz = deteccio.get("freq_khz") or "N/D"
+    notes = deteccio.get("notes", "")
+    fotograma = deteccio.get("fotograma", "")
+    es_persona = bool(deteccio.get("persona_detectada", False))
 
-    if te_coords:
-        cataleg = descobrir_biodiversitat_local(lat_final, lon_final, radi_km=radi_km, mode_online=mode_online)
-        estat_eco, feno = classificar_origen_i_migracio(nom_cien, lat_final, lon_final, cataleg, mes_actual=mes_obs, mode_online=mode_online)
+    if es_persona:
+        notes = "🛡️ [RGPD: Persona difuminada automàticament] " + notes
+
+    data_bruta = deteccio.get("data") or data_fitxer
+    hora_bruta = deteccio.get("hora") or hora_fitxer
+    if data_bruta and hora_bruta:
+        data_utc, hora_utc = convertir_local_a_utc(data_bruta, hora_bruta, fus_horari)
     else:
-        estat_eco, feno = classificar_origen_i_migracio(nom_cien, 41.8, 1.5, dict(), mes_actual=mes_obs, mode_online=mode_online)
+        data_utc = data_bruta or "Sense data"
+        hora_utc = hora_bruta or "Sense hora"
+
+    ubicacio_ia = deteccio.get("ubicacio")
+    nom_estacio_final = ubicacio_ia if ubicacio_ia else (nom_est_def if nom_est_def else "Sense ubicació")
+
+    if lat_def is not None and lon_def is not None:
+        lat_final, lon_final = lat_def, lon_def
+    elif ubicacio_ia:
+        lat_final, lon_final = geolocalitzar_ubicacio(ubicacio_ia, None, None, mode_online=mode_online)
+    else:
+        lat_final, lon_final = None, None
+
+    entorn_osm = analitzar_entorn_osm(lat_final, lon_final, mode_online=mode_online)
+
+    mes_captura = int(data_utc.split("-")[1]) if "-" in str(data_utc) else None
+    cataleg_local = descobrir_biodiversitat_local(lat_final or 41.8, lon_final or 1.5, mode_online=mode_online)
+    estat_eco, feno = classificar_origen_i_migracio(nom_cien, lat_final or 41.8, lon_final or 1.5, cataleg_local, mes_actual=mes_captura, mode_online=mode_online)
 
     norm_data = verificar_normativa_per_data(nom_cien, lat_final or 41.8, lon_final or 1.5, data_utc_str=data_utc, mode_online=mode_online)
     if norm_data and "Autòctona" in estat_eco:
         estat_eco = norm_data
 
-    
+    grup_tax, estat_uicn = obtenir_info_taxon_uicn(nom_cien, mode_online=mode_online)
+
+    es_audio = "Ecosó" in sensor_etiqueta or "Ultrasons" in sensor_etiqueta or "Hidròfon" in sensor_etiqueta or "Radiofreqüència" in sensor_etiqueta or ("acústica" in notes.lower() and "visual" not in notes.lower())
     qualitat = avaluar_qualitat_prova(
-        confianca=confianca,
-        te_data=bool(data_utc and hora_utc),
-        te_ubicacio=(estacio_final != "Sense ubicació"),
+        conf,
+        te_data=(data_utc != "Sense data"),
+        te_ubicacio=(lat_final is not None or nom_estacio_final != "Sense ubicació"),
         es_audio=es_audio
     )
 
+    temp, hum, pluja, vent, pressio, fenomen_m = "N/D", "N/D", "N/D", "N/D", "N/D", "N/D"
+    if mode_online and lat_final is not None and lon_final is not None and data_utc != "Sense data" and ":" in str(hora_utc):
+        hora_num = int(str(hora_utc).split(":")[0])
+        df_meteo, _ = obtenir_meteo_horaria(lat_final, lon_final, data_utc_str=data_utc, mode_online=mode_online)
+        if df_meteo is not None and hora_num in df_meteo.index:
+            m = df_meteo.loc[hora_num]
+            temp = m["temperature_2m"]
+            hum = m["relative_humidity_2m"]
+            pluja = m["precipitation"]
+            vent = m["wind_speed_10m"]
+            pressio = m.get("surface_pressure", "N/D")
+            fenomen_m = interpretar_codi_wmo(m.get("weather_code"), m.get("visibility"))
+
+    if lat_final is not None and lon_final is not None and data_utc != "Sense data" and ":" in str(hora_utc):
+        astro = calcular_astronomia(lat_final, lon_final, f"{data_utc} {hora_utc}:00")
+        lluna_pct = astro["lluna_il_luminacio_%"]
+        franja_llum = deteccio.get("franja_llum") or astro["estat_llum_solar"]
+    else:
+        lluna_pct = "N/D"
+        franja_llum = deteccio.get("franja_llum") or "Sense dades horàries"
+
     fila = pd.DataFrame([{
-        "fotograma": det_dict.get("fotograma") or "",
+        "fotograma": fotograma,
         "validacio": "⏳ Pendent",
+        "visibilitat": visibilitat_defecte,
         "qualitat_prova": qualitat,
-        "estacio": estacio_final,
-        "lat": round(float(lat_final), 5) if te_coords else "N/D",
-        "lon": round(float(lon_final), 5) if te_coords else "N/D",
-        "risc_territorial": risc_osm,
-        "data_utc": data_utc if data_utc else "Sense data",
-        "hora_utc": hora_utc if hora_utc else "Sense hora",
-        "sensor": sensor,
-        "grup_taxonomic": grup_tax,
+        "estacio": nom_estacio_final,
+        "lat": round(lat_final, 5) if lat_final is not None else "N/D",
+        "lon": round(lon_final, 5) if lon_final is not None else "N/D",
+        "entorn_osm": entorn_osm,
+        "data_utc": data_utc,
+        "hora_utc": hora_utc,
         "especie": nom_comu,
         "nom_cientific": nom_cien,
         "gbif_key": gbif_key,
-        "individu_id": netejar_valor(det_dict.get("individu_id")) or "Sense ID",
-        "confianca_ia": confianca,
-        "estat_ecologic": estat_eco,
+        "grup_taxonomic": grup_tax,
         "estat_uicn": estat_uicn,
-        "accio": det_dict.get("accio", "Indeterminat"),
-        "agrupacio": det_dict.get("agrupacio", "Indeterminat"),
-        "edat_sexe": det_dict.get("edat_sexe", "Indeterminat"),
-        "estat_sanitari": det_dict.get("estat_sanitari", "✅ Sa / Normal"),
-        "coetani_cronograma": "Calculant...",
+        "individu_id": individu_id,
+        "freq_khz": freq_khz,
+        "accio": accio,
+        "agrupacio": agrupacio,
+        "edat_sexe": edat_sexe,
+        "estat_sanitari": estat_sanitari,
+        "estat_ecologic": estat_eco,
         "fenologia": feno,
-        "llum": llum_final,
-        "lluna_%": lluna_pct if lluna_pct is not None else "N/D",
-        "fenomen_meteo": fenomen_meteo,
-        "temp_c": temp_c if temp_c is not None else "N/D",
-        "humitat_%": humitat if humitat is not None else "N/D",
-        "pluja_mm": pluja if pluja is not None else "N/D",
-        "vent_kmh": vent if vent is not None else "N/D",
-        "pressio_hpa": pressio if pressio is not None else "N/D",
-        "notes": f"[{clip_name}] {notes_raw}"
+        "sensor": sensor_etiqueta,
+        "confianca_ia": conf,
+        "franja_llum": franja_llum,
+        "temp_c": temp,
+        "humitat_%": hum,
+        "pluja_mm": pluja,
+        "vent_kmh": vent,
+        "pressio_hpa": pressio,
+        "fenomen_meteo": fenomen_m,
+        "lluna_%": lluna_pct,
+        "notes": notes
     }])
-    desar_dades_globals(fila, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+
+    if visibilitat_defecte.startswith("🌐"):
+        desar_dades_globals(fila, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+    else:
+        if "registres_privats" not in st.session_state:
+            st.session_state.registres_privats = pd.DataFrame(columns=COLUMNES)
+        st.session_state.registres_privats = pd.concat([st.session_state.registres_privats, fila], ignore_index=True)
+
     return fila
 
 with st.sidebar:
