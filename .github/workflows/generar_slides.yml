@@ -1,0 +1,27 @@
+name: Generar Slides PDF (Marp)
+on:
+  push:
+    paths:
+      - 'docs/slides.md'
+      - 'docs/img/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-slides:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar Marp Markdown a PDF
+        uses: marp-team/marp-cli-action@v3
+        with:
+          input: docs/slides.md
+          output: docs/slides.pdf
+          args: --pdf --allow-local-files
+      - name: Desar Slides PDF al repositori
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add docs/slides.pdf
+          git commit -m "Genera slides.pdf automàticament amb Marp" || exit 0
+          git push
