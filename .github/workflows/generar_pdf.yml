@@ -19,7 +19,7 @@ jobs:
           sudo apt-get install -y pandoc weasyprint
       - name: Compilar Markdown + CSS a PDF
         run: |
-          pandoc docs/report.md -o docs/report.pdf --css=docs/estil_pdf.css --pdf-engine=weasyprint --resource-path=docs
+          pandoc docs/report.md -o docs/report.pdf --standalone --metadata title="BioGuardia Catalunya" --css=docs/estil_pdf.css --pdf-engine=weasyprint --resource-path=.:docs
       - name: Desar PDF al repositori
         run: |
           git config user.name "github-actions[bot]"
