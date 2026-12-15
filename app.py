@@ -260,13 +260,18 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
 
 with st.sidebar:
     st.title("⚙️ Mode i Sensors")
-    mode_execucio = st.radio(
+        mode_execucio = st.radio(
         "Connectivitat i motor IA:",
-        options=["🌐 Online (Multimodal + APIs)", "📴 Offline / Edge (CNN Local)"],
+        options=[
+            "🌐 Online (Multimodal + APIs)",
+            "⚡ Cascada (Prefiltre Edge -> Núvol)",
+            "📴 Offline / Edge (CNN Local)"
+        ],
         index=0,
-        help="El Mode Offline executa una xarxa neuronal local (MobileNetV3) sense internet."
+        help="El Mode Cascada filtra localment els fotogrames buits abans d'enviar-los al núvol."
     )
-    mode_online = mode_execucio.startswith("🌐")
+    mode_online = not mode_execucio.startswith("📴")
+    mode_cascada = mode_execucio.startswith("⚡")
 
     tipus_sensor = st.selectbox(
         "Modalitat de Sensor / Font:",
