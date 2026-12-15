@@ -31,10 +31,10 @@ Les administracions ambientals, els gestors d'espais naturals protegits i els ce
 
 El sistema integra i interrelaciona quatre fonts de dades complementàries:
 
-* **Captures de camp multi-sensor:** Seqüències de vídeo i àudio enregistrades a la **Serralada de Marina** (41.483° N, 2.266° E), incloent-hi preses diürnes en color (RGB), nocturnes en infrarojos (IR), clips amb múltiples escenes concatenades, seqüències de soroll ambiental, pistes bioacústiques d'aus i registres ultrasònics/tèrmics.
+* **Captures de camp multi-sensor:** Seqüències de vídeo i àudio enregistrades a la **Serralada de Marina** (41.483° N, 2.266° E), ampliades amb suport natiu per a imatge tèrmica, **detectors d'ultrasons de quiròpters (`freq_khz`)**, **hidròfons de cetacis**, **lectors de telemetria / PIT-RFID**, **ADN ambiental (eDNA)** i **rastres indirectes**.
 * **Dades meteorològiques i astronòmiques (UTC):** Registres horaris històrics i de previsió d'**Open-Meteo Archive** (temperatura, humitat relativa, precipitació, vent, pressió atmosfèrica, visibilitat i codis WMO de boira) i efemèrides astronòmiques calculades amb **PyEphem** (alçada solar i il·luminació lunar).
 * **Catàlegs de biodiversitat i actualització normativa:** Consultes dinàmiques a **GBIF Backbone** (`gbif_key`) i **iNaturalist API** per verificar l'estatus d'espècie autòctona, exòtica/invasora o amenaçada (UICN) vinculat a la data de registre, així com histogrames fenològics mensuals per detectar migradores fora de temporada.
-* **Cartografia territorial:** Consultes espacials a **OpenStreetMap Overpass API** (radi de 250–300 m) per avaluar el risc d'atropellament per proximitat a carreteres, corredors fluvials o interfície urbana.
+* **Cartografia territorial i marina:** Consultes espacials a **OpenStreetMap Overpass API** per avaluar el risc d'atropellament per proximitat a carreteres (<250 m), corredors fluvials, nuclis urbans o **línia de costa / medi marí (<1,5 km)**.
 
 ### 1.3 Preprocessament, Privacitat i Biaixos
 
@@ -47,12 +47,13 @@ El sistema integra i interrelaciona quatre fonts de dades complementàries:
 
 ## 2. Metodologia i Arquitectura del Sistema
 
-### 2.1 Justificació de l'Arquitectura Dual (Edge + Núvol)
+### 2.1 Justificació de l'Arquitectura Híbrida (Edge, Cascada i Núvol)
 
-Per donar resposta tant a estacions connectades com a zones forestals remotes sense cobertura, el sistema implementa una arquitectura híbrida seleccionable amb dos motors d'intel·ligència artificial:
+Per donar resposta tant a estacions connectades com a zones remotes sense cobertura o campanyes amb gran volum d'arxius, el sistema implementa tres modes seleccionables:
 
-1. **Model Principal — Transformer Multimodal (`gemini-3.5-flash-lite` amb *fallback* a `gemini-3.5-flash`):** Processa de manera unificada la seqüència de vídeo, l'espectre d'àudio i el text incrustat (*OCR zero-shot*), retornant una estructura **JSON estricta**. Això permet identificar simultàniament espècies visuals i acústiques dins d'una mateixa escena, descartar el soroll ambiental i extreure variables complexes com l'etograma (acció), l'estructura social, la classe d'edat, l'identificador individual (`Ind-01`) i l'estat sanitari.
-2. **Mode Offline / Edge i Baseline — CNN Convolucional (`MobileNetV3-Small`, Howard et al., 2019):** Executa localment en PyTorch una xarxa neuronal lleugera sobre el fotograma central, combinada amb una anàlisi heurística de saturació i brillantor en espai de color HSV per distingir captures diürnes, crepusculars i nocturnes en infrarojos sense dependre de connexió a internet.
+1. **Model Principal — Transformer Multimodal (`gemini-3.5-flash-lite` amb *fallback* a `gemini-3.5-flash`):** Processa de manera unificada vídeo, espectre d'àudio/ultrasons i text incrustat (*OCR zero-shot*), retornant un **JSON estricte**. Extreu simultàniament espècies visuals i acústiques, freqüència pic (`freq_khz`), signatures vocals o codis `PIT-RFID` (`individu_id`), etograma, agrupació, edat i estat sanitari generalitzat.
+2. **Mode Offline / Edge i Baseline — CNN Convolucional (`MobileNetV3-Small`, Howard et al., 2019):** Executa localment en PyTorch una xarxa neuronal lleugera sobre el fotograma central, combinada amb anàlisi HSV (dia/crepuscle/nit IR) sense connexió a internet.
+3. **Mode Híbrid en Cascada (`Edge → Núvol`):** Utilitza `MobileNetV3-Small` com a prefiltre local ultraràpid (~0,15 s) per descartar fotogrames estàtics sense activitat abans d'invocar el model multimodal, reduint la latència i el consum de recursos.
 
 ### 2.2 Disseny Experimental, Baselines i Mètriques d'Avaluació
 
@@ -71,13 +72,11 @@ Per avaluar objectivament el rendiment sobre un conjunt de validació anotat man
 
 ### 3.1 Plataforma Interactiva i Valor Aplicat per al Bioseguiment
 
-L'aplicació s'ha desenvolupat de forma modular (`app.py` i `core/connectors.py`) i s'ha desplegat a **Streamlit Cloud** amb persistència dual (**Google Sheets** i **CSV local**). El sistema transforma les captures en coneixement ecològic mitjançant:
+L'aplicació s'ha desenvolupat de forma modular (`app.py` i `core/connectors.py`) i s'ha desplegat a **Streamlit Cloud**. El sistema transforma les captures en coneixement ecològic mitjançant:
 
-* **Interrelació automàtica de fonts externes:** Cada detecció s'enriqueix a l'instant amb meteorologia horària (temperatura, humitat, pressió, vent i detecció de boira), fase lunar, proximitat a carreteres/rius (OpenStreetMap) i estatus taxonòmic oficial (GBIF Backbone i iNaturalist).
-* **Alertes intel·ligents i detecció d'anomalies:** Panells desplegables interactius que avisen de la presència d'espècies invasores o introduïdes (actualitzades segons la data de registre), migradores fora de la seva finestra fenològica habitual, anomalies físiques, patologies visibles, traumatismes o malformacions i absències absolutes o noves aparicions entre períodes.
-* **Anàlisi ecològica i xarxa col·laborativa:** Càlcul de l'**Índex de diversitat de Shannon (H')**, **taxa de reproducció (% cries)**, pressió antròpica (*entre setmana vs. cap de setmana i esdeveniments locals*), fusió de registres externs (CSV/Excel) i exportació a **Darwin Core (GBIF)**, **Camtrap DP** i **Dossier Científic**.
-
-![Figura 1. Plataforma BioGuardia Catalunya: deteccions multimodals, fotogrames, ona sonora i alertes desplegables](docs/img/captura_app_deteccions.png)
+* **Gestió de privacitat i protecció de dades sensibles:** Permet treballar amb estudis en mode **🔒 Privat** o **🌐 Compartit** fila per fila, anonimitza persones mitjançant visió per computador (*OpenCV* RGPD) i aplica **enmascarament espacial (~1 km)** en exportar cites d'espècies amenaçades (UICN) o confidencials.
+* **Indicadors ecològics i seguiment individual:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, **Índex d'Abundància Relativa (RAI per 100 dies actius)**, **taxa de reproducció (% cries)**, historial de recaptures per **`individu_id`** (marques físiques, PIT-RFID o signatures vocals) i pressió antròpica.
+* **Interoperabilitat i alertes:** Panells desplegables per a invasores, migradores fora de temporada i anomalies físiques o patologies visibles, amb exportació directa a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** (Bubnicki et al., 2024) i **Dossier Científic**.
 
 ### 3.2 Resultats Experimentals: Baselines vs. Transformer Multimodal
 
