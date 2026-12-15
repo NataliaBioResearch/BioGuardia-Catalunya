@@ -41,7 +41,7 @@ El sistema integra i interrelaciona quatre fonts de dades complementàries:
 * **Segmentació adaptativa (`FFmpeg`):** Els vídeos llargs es divideixen en fragments de 25 segons a 2 FPS (`libx264`, CRF 22) preservant la resolució original per garantir la lectura OCR de data, hora i estació, i mantenint la pista d'àudio (`AAC`).
 * **Privacitat per disseny (RGPD):** Mitjançant classificadors en cascada d'**OpenCV** (*Haar Cascades* facials i de cos sencer) i detecció semàntica, qualsevol persona detectada és difuminada (*Gaussian Blur*) abans de desar o mostrar el fotograma.
 * **Estandardització temporal (UTC):** Les marques horàries locals (`Europe/Madrid`) es transformen a **UTC** (`zoneinfo`) per evitar salts d'hora en els canvis estacionals i complir l'estàndard **Darwin Core** (Wieczorek et al., 2012).
-* * **Biaixos identificats:** Les mostres de fototrampeig presenten un fort desequilibri de classes entre espècies abundants (senglar, tudó) i carnívors nocturns esquius (geneta, fagina, teixó), així com desenfocament per moviment (*motion blur*) en preses nocturnes ràpides.
+* **Biaixos identificats:** Les mostres de fototrampeig presenten un fort desequilibri de classes entre espècies abundants (senglar, tudó) i carnívors nocturns esquius (geneta, fagina, teixó), així com desenfocament per moviment (*motion blur*) en preses nocturnes ràpides.
 
 ---
 
