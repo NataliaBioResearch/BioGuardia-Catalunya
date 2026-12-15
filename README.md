@@ -5,19 +5,17 @@
 ![AI Architecture](https://shields.io)
 ![Standard](https://shields.io)
 
-**BioGuardia Catalunya** és una plataforma de codi obert basada en **Intel·ligència Artificial Multimodal** i **Ciència de Dades Ambientals** per a l'automatització del seguiment de fauna salvatge, detecció primerenca d'espècies invasores i anàlisi d'impacte climàtic i antròpic a Catalunya.
+**BioGuardia Catalunya** és una plataforma de codi obert desenvolupada per **Natàlia Ràfols**, basada en **Intel·ligència Artificial Multimodal** i **Ciència de Dades Ambientals**, per a l'automatització del seguiment de fauna terrestre i marina, la detecció primerenca d'espècies invasores i l'anàlisi d'impacte climàtic i antròpic.
 
 ---
 
 ## 🎯 Objectius i Valor Diferencial
-Els programes tradicionals de fototrampeig i bioacústica generen grans volums d'arxius que requereixen centenars d'hores de revisió manual. **BioGuardia Catalunya** resol aquest coll d'ampolla integrant en un sol flux:
 
-1. **Processament Multimodal Multi-Sensor (Imatge + So + OCR):** Identifica espècies visualment (òptica diürna, infraroig nocturn, imatge tèrmica), acústicament (cants d'ocells, bioacústica) i per telemetria, separant automàticament múltiples espècies simultànies en una mateixa escena i filtrant el soroll ambiental (vent, pluja).
-2. **Mode Dual (🌐 Online Núvol vs. 📴 Offline / Edge):** Permet operar tant amb models fundacionals multimodals al núvol (*Gemini 3.5*) com en zones forestals remotes sense cobertura mitjançant una xarxa neuronal convolucional local (**MobileNetV3-Small**).
-3. **Etologia, Demografia i Sanitat Animal:** Extreu automàticament l'acció (*etograma*), l'estructura social (*solitari, parella, femella amb cries*), la classe d'edat, l'identificador d'individu (`Ind-01`) i l'estat sanitari (*lesions, coixesa o sarna*).
-4. **Privacitat per Disseny (RGPD):** Detecta i difumina automàticament rostres i siluetes humanes mitjançant visió per computador (*OpenCV*) abans d'emmagatzemar o visualitzar cap fotograma.
-5. **Estandardització Científica (UTC, GBIF i Darwin Core):** Normalitza totes les marques horàries a **Temps Universal Coordinat (UTC)**, vincula els tàxons amb el **GBIF Backbone (`gbif_key`)** i exporta en **CSV, Excel (.xlsx), Darwin Core (GBIF)** i **Dossier Científic HTML/PDF**.
-
+1. **Processament Multi-Sensor Integral:** Analitza vídeo i imatge òptica/IR, imatge tèrmica, bioacústica d'aus, **ultrasons de ratpenats (`freq_khz`)**, **hidròfons de cetacis**, **telemetria/PIT-RFID**, **ADN ambiental (eDNA)** i **rastres indirectes**, separant espècies simultànies i filtrant el soroll ambiental.
+2. **Arquitectura Triple (🌐 Online, ⚡ Cascada Edge → Núvol i 📴 Offline):** Permet operar amb models fundacionals multimodals al núvol (*Gemini 3.5*), en zones sense cobertura amb **MobileNetV3-Small** local, o en **mode cascada** prefiltrant fotogrames buits abans d'enviar-los al núvol.
+3. **Etologia, Seguiment Individual i Sanitat:** Extreu l'acció (*etograma*), l'estructura social, la classe d'edat, l'identificador d'individu (`individu_id` per marques físiques, codis `PIT-RFID` o **signatures vocals**), l'esforç de mostreig (**RAI / 100 dies**) i anomalies físiques o patologies visibles.
+4. **Privacitat RGPD i Control d'Estudis Confidencials:** Anonimitza persones automàticament (*OpenCV*), permet gestionar registres en mode **🔒 Privat** o **🌐 Compartit** fila per fila i arrodoneix coordenades (~1 km) per a espècies amenaçades (UICN).
+5. **Interoperabilitat Científica (UTC, GBIF, Darwin Core i Camtrap DP):** Estandarditza totes les captures a **UTC**, vincula tàxons amb **GBIF Backbone (`gbif_key`)** i exporta en **CSV, Excel, Darwin Core, Camtrap DP** i **Dossier Científic**.
 ---
 
 ## 🏗️ Arquitectura del Sistema
