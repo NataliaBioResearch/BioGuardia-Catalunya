@@ -375,6 +375,12 @@ with tab1:
                         data_fitxer, hora_fitxer = extreure_data_hora_clip(clip.name)
                         sensor_etiqueta = f"{tipus_sensor} ({'IA' if mode_online else 'Edge Offline'})"
 
+                        if mode_cascada:
+                            passa_filtre, motiu_edge = prefiltrar_cascada_edge(clip.getvalue(), clip.type)
+                            if not passa_filtre:
+                                st.session_state.soroll_descartat += 1
+                                continue
+
                         llista_deteccions = identificar_especie_ia(
                             clip.getvalue(),
                             clip.type,
@@ -382,6 +388,10 @@ with tab1:
                             mode_online=mode_online,
                             tipus_sensor=tipus_sensor
                         )
+                        if clip.type.startswith("audio"):
+                            esp_img = generar_espectrograma_base64(clip.getvalue())
+                            for det in llista_deteccions:
+                                det["fotograma"] = esp_img
 
                         for det in llista_deteccions:
                             if det.get("es_soroll") is True:
@@ -390,6 +400,7 @@ with tab1:
 
                             if not netejar_valor(det.get("data")) and data_fitxer:
                                 det["data"] = data_fitxer
+                                
                             if not netejar_valor(det.get("hora")) and hora_fitxer:
                                 det["hora"] = hora_fitxer
 
