@@ -778,14 +778,14 @@ with tab2:
             )
             
         with col_d5:
-    df_cdp = convertir_a_camtrap_dp(df_editat)
-    st.download_button(
-        label="🇪🇺 Camtrap DP (CSV)",
-        data=df_cdp.to_csv(index=False).encode("utf-8"),
-        file_name=f"camtrap_dp_observations_{datetime.now().strftime('%Y%m%d')}.csv",
-        mime="text/csv",
-        use_container_width=True
-    )
+            df_cdp = convertir_a_camtrap_dp(df_editat)
+            st.download_button(
+                label="🇪🇺 Camtrap DP (CSV)",
+                data=df_cdp.to_csv(index=False).encode("utf-8"),
+                file_name=f"camtrap_dp_observations_{datetime.now().strftime('%Y%m%d')}.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
 
 with tab3:
     st.subheader("🧪 Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
