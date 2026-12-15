@@ -237,7 +237,7 @@ def obtenir_info_taxon_uicn(nom_cientific, mode_online=True):
     return "🌿 Fauna", "⚪ Sense dades UICN"
 
 def analitzar_entorn_osm(lat, lon, mode_online=True):
-    """Consulta OpenStreetMap (Overpass) per detectar proximitat a carreteres, rius o nuclis urbans."""
+    """Consulta OpenStreetMap (Overpass) per detectar carreteres, rius, nuclis urbans o medi marí."""
     if not mode_online or lat is None or lon is None:
         return "📴 Sense anàlisi territorial (Offline)"
     try:
@@ -248,13 +248,14 @@ def analitzar_entorn_osm(lat, lon, mode_online=True):
           way(around:250,{lat},{lon})["highway"~"motorway|trunk|primary|secondary|tertiary"];
           way(around:250,{lat},{lon})["waterway"~"river|stream"];
           way(around:300,{lat},{lon})["landuse"~"residential|industrial"];
+          way(around:1500,{lat},{lon})["natural"="coastline"];
         );
-        out tags 5;
+        out tags 6;
         """
         resp = requests.post(url, data={"data": consulta}, timeout=7).json()
         elements = resp.get("elements", list())
         if not elements:
-            return "🌲 Interior forestal / natural (>250m infraestructures)"
+            return "🌊 Medi pelàgic / Mar obert o Interior forestal"
 
         etiquetes = set()
         for el in elements:
@@ -265,6 +266,8 @@ def analitzar_entorn_osm(lat, lon, mode_online=True):
                 etiquetes.add("🌊 Corredor Fluvial (<250m)")
             if "landuse" in tags:
                 etiquetes.add("🏘️ Interfície Urbana (<300m)")
+            if tags.get("natural") == "coastline":
+                etiquetes.add("⚓ Zona Costanera / Litoral (<1,5km)")
         return " | ".join(sorted(list(etiquetes)))
     except Exception:
         return "⚪ Entorn no verificat"
@@ -517,25 +520,26 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
     client = genai.Client(api_key=api_key, vertexai=False)
 
     prompt = f"""
-    Ets un biòleg expert en fauna, etologia, bioacústica, imatge tèrmica i telemetria analitzant captures de camp.
+    Ets un biòleg expert en fauna, etologia, bioacústica (aus, ratpenats en kHz, cetacis), imatge tèrmica, telemetria/RFID i ADN ambiental (eDNA).
     Nom de l'arxiu original: "{nom_arxiu}" | Modalitat de sensor: "{tipus_sensor}"
 
     TASCA PRINCIPAL:
-    1. FILTRATGE DE SOROLL (ANTI-FALSOS POSITIUS): Si un fragment o arxiu conté ÚNICAMENT soroll ambiental (vent, pluja, fulles movent-se, estàtica de ràdio o fals disparament sense fauna ni persones), marca "es_soroll": true. Si hi ha fauna o persones identificables, marca "es_soroll": false.
-    2. DISCRIMINACIÓ D'ESPÈCIES (IGUALS VS. DIFERENTS EN UNA MATEIXA ESCENA):
-       - ESPÈCIES DIFERENTS: Si a la mateixa imatge o segon apareixen DUES O MÉS ESPÈCIES DIFERENTS (ex: un mamífer passant i un ocell cantant de fons, o dues espècies diferents al pla), CREA UNA ENTRADA JSON SEPARADA PER A CADA ESPÈCIE.
-       - MATEIXA ESPÈCIE: Si apareixen diversos individus de la MATEIXA ESPÈCIE alhora (ex: femella amb cries), registra'ls en UNA SOLA ENTRADA indicant el recompte a "agrupacio".
-       - Adapta l'anàlisi al sensor "{tipus_sensor}" (tèrmica, àudio/ratpenats expandits en temps, radiofreqüència VHF/GPS). Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
-    3. ETOLOGIA, DEMOGRAFIA, INDIVIDU I ESTAT SANITARI:
-       - "individu_id": Si té trets individuals distingibles (cicatrius, taques, cornamenta), assigna "Ind-01", "Ind-02"... Si no, posa null.
-       - "accio": Camina, Corre, Menja / Cerca aliment, Beu, Explora la càmera, Defeca / Micciona / Marca, Aturat / Vigila, Canta / Vocalitza, Senyal Telemetria.
-       - "agrupacio": Solitari (1 ind.), Parella (2 ind.), Femella amb cries (3 ind.), Grup (4+ ind.).
+    1. FILTRATGE DE SOROLL (ANTI-FALSOS POSITIUS): Si un fragment o arxiu conté ÚNICAMENT soroll ambiental (vent, pluja, onatge, fulles movent-se o fals disparament sense fauna ni persones), marca "es_soroll": true. Si hi ha fauna, rastres, eDNA o persones identificables, marca "es_soroll": false.
+    2. DISCRIMINACIÓ D'ESPÈCIES I MODALITATS (IGUALS VS. DIFERENTS):
+       - ESPÈCIES DIFERENTS: Si a la mateixa imatge, àudio o mostra apareixen DUES O MÉS ESPÈCIES DIFERENTS, CREA UNA ENTRADA JSON SEPARADA PER A CADA ESPÈCIE.
+       - MATEIXA ESPÈCIE: Si apareixen diversos individus de la MATEIXA ESPÈCIE alhora, registra'ls en UNA SOLA ENTRADA indicant el recompte a "agrupacio".
+       - Adapta l'anàlisi al sensor "{tipus_sensor}" (òptica/IR, tèrmica, bioacústica d'aus, ultrasons de ratpenats en kHz, hidròfon de cetacis, telemetria PIT-RFID, ADN ambiental eDNA o rastres/petjades). Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
+    3. ETOLOGIA, INDIVIDUS (FÍSICS, VOCALS I RFID), PARÀMETRES ACÚSTICS I SANITAT:
+       - "individu_id": Assigna un identificador únic si es pot distingir l'individu per: (a) marques físiques (cicatrius, taques, cornamenta), (b) codis de xips PIT-RFID o anelles en colònies de ratpenats (ex: "RFID-4092"), (c) signatures vocals individuals o xiulets signatura en cetacis/aus (ex: "Ind-Vocal-A", "Ind-Vocal-B" quan hi ha més d'un individu vocalitzant amb contorn diferent), o (d) codi de mostra/lectures en eDNA. Si no es pot individualitzar, posa null.
+       - "freq_khz": Si és un registre acústic o ultrasònic, indica la freqüència pic o rang dominant i el tipus de pols (ex: "45 kHz (FM-QCF)", "8-14 kHz (Xiulet signatura)", "3,2 kHz (Cant)"). Si no és àudio, posa "N/D".
+       - "accio": Camina, Corre, Menja / Caça, Beu, Explora, Marca, Vigila, Canta / Vocalitza, Ecolocalització / Feeding buzz, Pas PIT-RFID, Rastre indirecte, Detecció eDNA.
+       - "agrupacio": Solitari (1 ind.), Parella (2 ind.), Femella amb cries (3 ind.), Grup / Colònia (4+ ind.).
        - "edat_sexe": Adult, Immadur / Cria, Adult + Cries, Mascle adult, Femella, Indeterminat.
-       - "estat_sanitari": "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Ferit / Coixeja", "⚠️ Pelatge malmès / Sarna".
+       - "estat_sanitari": "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Anomalia física / Traumatisme / Coixesa", "⚠️ Patologia visible / Malformació / Alteració pelatge".
     4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR EN QUALSEVOL ZONA + NOM D'ARXIU - SENSE INVENTAR):
        - DATA I HORA: Llegeix la marca de temps ("YYYY-MM-DD" i "HH:MM"). Si no n'hi ha, posa null.
        - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS. Si no n'hi ha, posa null.
-       - FRANJA LUMÍNICA: "☀️ Dia", "🌑 Nit (infrarojos)", "🌅 Crepuscle", "🌡️ Tèrmica" o "📡 Radiofreqüència / Àudio".
+       - FRANJA LUMÍNICA: "☀️ Dia", "🌑 Nit (infrarojos)", "🌅 Crepuscle", "🌡️ Tèrmica" o "📡 Bioacústica / Telemetria / eDNA".
 
     Respon EXCLUSIVAMENT amb una LLISTA JSON vàlida amb aquestes claus exactes:
     [
@@ -543,19 +547,20 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
             "es_soroll": false,
             "nom_comu": "Nom comú en català",
             "nom_cientific": "Gènere espècie",
-            "individu_id": "Ind-01 o null",
+            "individu_id": "Ind-01 / Ind-Vocal-A / RFID-01 o null",
+            "freq_khz": "45 kHz (FM-QCF) o N/D",
             "confianca": "Alta/Mitjana/Baixa",
             "segon_fotograma": 2.5,
             "persona_detectada": false,
-            "accio": "Camina / Menja / Explora...",
+            "accio": "Camina / Vocalitza / Ecolocalització...",
             "agrupacio": "Solitari (1 ind.) / Grup...",
             "edat_sexe": "Adult / Cria / Mascle...",
             "estat_sanitari": "✅ Sa / Normal",
             "data": "YYYY-MM-DD o null",
             "hora": "HH:MM o null",
-            "ubicacio": "Ubicació llegida al vídeo o extreta de l'arxiu, o null",
-            "franja_llum": "☀️ Dia / 🌑 Nit (infrarojos) / 🌅 Crepuscle / 🌡️ Tèrmica",
-            "notes": "Modalitat (Visual/Acústica), detalls morfològics/tèrmics/sonors i observacions"
+            "ubicacio": "Ubicació llegida o extreta de l'arxiu, o null",
+            "franja_llum": "☀️ Dia / 🌑 Nit (infrarojos) / 🌅 Crepuscle / 📡 Bioacústica",
+            "notes": "Modalitat, trets fonètics/espectrals/morfològics i observacions"
         }}
     ]
     """
