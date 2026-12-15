@@ -265,7 +265,7 @@ def enriquir_i_desar(estacio_def, lat_def, lon_def, det_dict, sensor, clip_name,
 
 with st.sidebar:
     st.title("⚙️ Mode i Sensors")
-        mode_execucio = st.radio(
+    mode_execucio = st.radio(
         "Connectivitat i motor IA:",
         options=[
             "🌐 Online (Multimodal + APIs)",
