@@ -30,7 +30,11 @@ from core.connectors import (
     obtenir_meteo_horaria,
     interpretar_codi_wmo,
     calcular_astronomia,
-    obtenir_observacions_mapa
+    obtenir_observacions_mapa,
+    prefiltrar_cascada_edge,
+    generar_espectrograma_base64,
+    verificar_normativa_per_data,
+    convertir_a_camtrap_dp
 )
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide")
