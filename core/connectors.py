@@ -56,6 +56,18 @@ NOMS_CATALANS_NORMALITZATS = {
     "Erinaceus europaeus": "Eriçó comú",
     "Atelerix algirus": "Eriçó clar",
     "Pipistrellus pipistrellus": "Ratpenat comú"
+        "Pipistrellus pipistrellus": "Ratpenat comú",
+    "Pipistrellus kuhlii": "Ratpenat de vores clares",
+    "Myotis myotis": "Ratpenat de musell agut",
+    "Rhinolophus ferrumequinum": "Ratpenat de ferradura gros",
+    "Tadarida teniotis": "Ratpenat cuallarg",
+    "Tursiops truncatus": "Dofí mular",
+    "Stenella coeruleoalba": "Dofí llistat",
+    "Delphinus delphis": "Dofí comú",
+    "Grampus griseus": "Cap d'olla gris",
+    "Globicephala melas": "Cap d'olla negre",
+    "Physeter macrocephalus": "Catxalot",
+    "Balaenoptera physalus": "Rorqual comú"
 }
 
 ESPECIES_AUTOCTONES_CAT = {
