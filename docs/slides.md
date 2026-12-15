@@ -5,10 +5,10 @@ paginate: true
 size: 16:9
 style: |
   section {
-    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'DejaVu Sans', 'Segoe UI', Roboto, Arial, sans-serif;
     background-color: #f8fafc;
     color: #1e293b;
-    padding: 40px 55px;
+    padding: 36px 50px;
   }
   section.lead {
     background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
@@ -17,63 +17,67 @@ style: |
   }
   section.lead h1 {
     color: #ffffff;
-    font-size: 2.4em;
+    font-size: 2.3em;
     border-bottom: none;
     margin-bottom: 10px;
   }
   section.lead p {
     color: #d1fae5;
-    font-size: 1.2em;
+    font-size: 1.15em;
   }
   h1 {
     color: #064e3b;
     border-bottom: 3px solid #0d9488;
-    padding-bottom: 8px;
-    font-size: 1.65em;
+    padding-bottom: 6px;
+    font-size: 1.55em;
     margin-top: 0;
   }
   h2 {
     color: #0f766e;
-    font-size: 1.15em;
-    margin-bottom: 8px;
+    font-size: 1.08em;
+    margin-bottom: 6px;
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.78em;
-    margin-top: 12px;
+    font-size: 0.76em;
+    margin-top: 10px;
   }
   th {
     background-color: #064e3b;
     color: white;
-    padding: 8px 10px;
+    padding: 7px 9px;
     text-align: left;
   }
   td {
     border: 1px solid #cbd5e1;
-    padding: 7px 10px;
+    padding: 6px 9px;
   }
-  tr:nth-child(even) {
-    background-color: #f1f5f9;
-  }
+  tr:nth-child(even) { background-color: #f1f5f9; }
   .cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 28px;
+    gap: 24px;
     align-items: start;
   }
   .card {
     background: white;
     border-left: 4px solid #0d9488;
-    padding: 14px 18px;
+    padding: 12px 16px;
     border-radius: 8px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-    font-size: 0.85em;
+    font-size: 0.82em;
+  }
+  .cite {
+    font-size: 0.65em;
+    color: #64748b;
+    margin-top: 12px;
   }
   img {
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.12);
-    max-height: 360px;
+    max-height: 340px;
+    width: 100%;
     object-fit: contain;
   }
 ---
@@ -81,11 +85,10 @@ style: |
 <!-- _class: lead -->
 
 # 🌿 BioGuardia Catalunya
-## Xarxa Intel·ligent de Monitoratge de Biodiversitat i Alerta Primerenca
+## Plataforma Multimodal d'IA i Integració de Dades per al Bioseguiment Aplicat
 
 **Projecte Final de Machine Learning**  
-Autor/a: [El teu nom i cognoms] · Desembre 2026  
-`https://github.com`
+**Autora:** Natàlia Ràfols · Desembre 2026  
 
 ---
 
@@ -94,20 +97,24 @@ Autor/a: [El teu nom i cognoms] · Desembre 2026
 <div class="cols">
 <div class="card">
 
-## 🔴 Colls d'Ampolla Tradicionals
-* **Fragmentació:** Models separats per imatge, so i transcripció manual de metadades (OCR).
-* **Soroll ambiental:** Fins al 80% dels clips són falsos positius (vent, pluja, fulles).
-* **Manca de context:** Cites aïllades sense meteorologia, entorn ni temps universal (UTC).
+## 🔴 Limitacions del Seguiment Tradicional
+* **Fragmentació:** Models separats per imatge, bioacústica (*BirdNET*) i transcripció manual (OCR).
+* **Falsos positius:** Fins al 70–80% dels clips són soroll ambiental (vent, pluja, vegetació).
+* **Aïllament:** Registres sense meteorologia, cartografia ni temps universal (**UTC**).
 
 </div>
 <div class="card">
 
 ## 🟢 Solució i Preprocessament
-* **Dades reals:** Serralada de Marina (dia RGB, nit infrarojos IR, àudio i soroll).
-* **Segmentació (`FFmpeg`):** Clips de 25s a 2 FPS preservant resolució per a OCR + conversió a **UTC**.
-* **Privacitat (`OpenCV`):** Detecció i difuminat automàtic de persones (*Gaussian Blur*).
+* **Dades de camp:** Serralada de Marina (dia RGB, nit infrarojos IR, àudio i soroll).
+* **Segmentació (`FFmpeg`):** Clips de 25s a 2 FPS preservant resolució OCR + conversió a **UTC**.
+* **Privacitat (`OpenCV`):** Detecció i difuminat automàtic de persones (*Gaussian Blur* RGPD).
 
 </div>
+</div>
+
+<div class="cite">
+Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; Kahl et al. (2021), <i>Ecological Informatics</i>; Wieczorek et al. (2012), <i>PLoS ONE</i> (Darwin Core).
 </div>
 
 ---
@@ -118,8 +125,8 @@ Autor/a: [El teu nom i cognoms] · Desembre 2026
 <div>
 
 ## 📴 Mode Offline / Edge (*Baseline*)
-* **Model:** CNN local (`MobileNetV3-Small`) + anàlisi HSV (dia/nit).
-* **Avantatge:** Zero dependència de xarxa i baix consum (~0,15 s/fotograma).
+* **Model:** CNN local (`MobileNetV3-Small`) + anàlisi HSV (dia/crepuscle/nit).
+* **Avantatge:** Zero dependència de xarxa i baixa latència (~0,15 s/fotograma).
 
 ## 🌐 Mode Online (Model Principal)
 * **Model:** **Transformer Multimodal** (*Gemini 3.5*).
@@ -128,53 +135,58 @@ Autor/a: [El teu nom i cognoms] · Desembre 2026
 </div>
 <div class="card">
 
-## 🌍 Enriquiment Contextual (UTC)
+## 🌍 Interrelació de Fonts Externes (UTC)
 * **Clima i Boira:** Open-Meteo Archive (Tª, P, H, vent, visibilitat WMO).
 * **Astronomia:** Alçada solar i fase lunar (*PyEphem*).
 * **Territori:** OpenStreetMap Overpass (carreteres, rius, nuclis urbans).
-* **Taxonomia:** **GBIF Backbone** + **iNaturalist** (invasores, UICN i fenologia).
+* **Taxonomia i Normativa:** **GBIF Backbone** + **iNaturalist** (actualització dinàmica d'invasores, UICN i fenologia).
 
 </div>
+</div>
+
+<div class="cite">
+Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al. (2018), <i>PNAS</i>.
 </div>
 
 ---
 
 # 3. Resultats Experimentals i Validació Creuada
 
-| Model / Arquitectura | Accuracy | F1-Score (Weighted) | F1-Score (Macro) | Latència |
-| :--- | :---: | :---: | :---: | :---: |
-| **Baseline 1: Dummy (Majoritari)** | 16,7% | 0,048 | 0,032 | < 0,01 s |
-| **Baseline 2: CNN Edge (MobileNetV3)** | 41,7% | 0,417 | 0,389 | ~0,15 s |
-| **Principal: Transformer Multimodal** | **91,7%** | **0,917** | **0,889** | ~2,80 s |
-
 <div class="cols">
-<div class="card">
+<div>
 
-## 📈 Salt de Rendiment (+50 pts)
-* Identificació acústica pura (*Merla* fora de pla).
-* Filtratge efectiu de clips de vent/pluja.
-* Comprensió de fauna nocturna en IR.
+| Model / Arquitectura | Accuracy | F1 (Weighted) | F1 (Macro) |
+| :--- | :---: | :---: | :---: |
+| **Baseline 1: Dummy** | 16,7% | 0,048 | 0,032 |
+| **Baseline 2: CNN Edge** | 41,7% | 0,417 | 0,389 |
+| **Transformer Multimodal** | **91,7%** | **0,917** | **0,889** |
 
-</div>
-<div class="card">
+<div class="card" style="margin-top: 12px;">
 
 ## 🎯 Predicció Bioclimàtica (5-Fold CV)
 * **Random Forest** i **MLP** assoleixen **F₁ > 0,88** segons hora UTC, temperatura i humitat.
+* Salt de **+50 punts** per identificació acústica pura (*Merla*) i filtratge de soroll.
+
+</div>
+</div>
+<div>
+
+![Avaluació experimental](img/captura_notebook_metrics.png)
 
 </div>
 </div>
 
 ---
 
-# 4. Aplicació Desplegada i Valor Institucional
+# 4. Plataforma Interactiva i Valor Aplicat
 
 <div class="cols">
 <div>
 
-## 🏛️ Transferència (Generalitat / CSIC / BETA)
-* **Alertes desplegables:** Invasores, sanitat animal (lesions/sarna) i fauna protegida (UICN).
-* **Indicadors ecològics:** Índex de **Shannon ($H'$)**, **taxa de reproducció (% cries)** i risc d'atropellament (OSM).
-* **Interoperabilitat:** Validació experta (*Human-in-the-loop*) i exportació **Darwin Core (GBIF)**.
+## 🏛️ Gestió Ambiental i Recerca
+* **Alertes desplegables:** Espècies invasores, migradores fora de temporada, lesions/sarna i fauna protegida (UICN).
+* **Indicadors ecològics:** Índex de **Shannon ($H'$)**, **taxa de reproducció (% cries)**, noves aparicions/absències i risc viari (OSM).
+* **Col·laboració i Estàndards:** Xarxa multi-usuari, filtres modulables i exportació **Darwin Core (GBIF)** / **Camtrap DP**.
 
 </div>
 <div>
@@ -184,9 +196,13 @@ Autor/a: [El teu nom i cognoms] · Desembre 2026
 </div>
 </div>
 
+<div class="cite">
+Referència: Bubnicki et al. (2024), <i>Remote Sensing in Ecology and Conservation</i> (Camtrap DP).
+</div>
+
 ---
 
-# 5. Anàlisi Crítica d'Errors i Full de Ruta
+# 5. Anàlisi Crítica d'Errors i Evolució Tècnica
 
 <div class="cols">
 <div class="card">
@@ -194,15 +210,15 @@ Autor/a: [El teu nom i cognoms] · Desembre 2026
 ## 🔍 Anàlisi d'Errors (*Error Analysis*)
 * **Baseline CNN:** Confon la *geneta* nocturna (blanc i negre) amb un gat domèstic i intercanvia mustèlids (*fagina* vs. *mostela*).
 * **Transformer Multimodal:** Únic error en **desplaçament nocturn molt ràpid (*motion blur*)** on un teixó desenfocat es classifica com a fagina.
-* **Limitació:** Rang audible estàndard (48 kHz) en ultrasons de ratpenats.
+* **Bioacústica:** Ultrasons de ratpenats (>25 kHz) requereixen espectrogrames expandits en temps (*Time Expansion 10x*).
 
 </div>
 <div class="card">
 
-## 🚀 Pròxims Passos
-1. **Cascada Edge → Núvol:** Filtrar el 80% de clips buits en local abans d'enviar a l'API.
-2. **Bioacústica ultrasònica:** Suport natiu per a espectrogrames expandits en temps (quiròpters).
-3. **Estàndard Camtrap DP:** Exportació completa del paquet europeu de càmeres trampa.
+## 🚀 Evolució Tècnica i Transferència
+1. **Cascada Edge → Núvol:** Filtrar localment els fotogrames buits abans d'enviar a l'API multimodal.
+2. **Actualització normativa dinàmica:** Verificació d'estatus invasor i protecció vinculada a la data de registre (GBIF/iNaturalist).
+3. **Estàndards FAIR:** Interoperabilitat completa amb **Darwin Core** i **Camtrap DP**.
 
 </div>
 </div>
