@@ -138,18 +138,15 @@ Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; K
 
 ---
 
-# 2. Arquitectura Dual: Edge CNN vs. Transformer
+# 2. Arquitectura Híbrida: Edge, Cascada i Transformer
 
 <div class="cols">
 <div class="card">
 
-## 📴 Mode Offline / Edge (*Baseline*)
-* **Model:** CNN local (`MobileNetV3-Small`) + anàlisi HSV (dia/crepuscle/nit).
-* **Avantatge:** Zero dependència de xarxa i baixa latència (~0,15 s/fotograma).
-
-## 🌐 Mode Online (Model Principal)
-* **Model:** **Transformer Multimodal** (*Gemini 3.5*).
-* **Capacitats:** Vídeo + àudio + OCR simultanis en JSON estructurat.
+## ⚡ Tres Modes d'Execució
+* **Offline / Edge (*Baseline*):** CNN local (`MobileNetV3-Small`) + anàlisi HSV (~0,15 s).
+* **Cascada (Edge → Núvol):** Prefiltre local de fotogrames buits abans de l'API.
+* **Online Multimodal:** *Gemini 3.5* (vídeo + àudio/kHz + OCR + signatures vocals).
 
 </div>
 <div class="card">
@@ -157,7 +154,7 @@ Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; K
 ## 🌍 Interrelació de Fonts Externes (UTC)
 * **Clima i Boira:** Open-Meteo Archive (Tª, P, H, vent, visibilitat WMO).
 * **Astronomia:** Alçada solar i fase lunar (*PyEphem*).
-* **Territori:** OpenStreetMap Overpass (carreteres, rius, nuclis urbans).
+* **Territori i Mar:** OpenStreetMap Overpass (carreteres, rius, nuclis urbans i costa).
 * **Taxonomia i Normativa:** **GBIF Backbone** + **iNaturalist** (actualització dinàmica d'invasores, UICN i fenologia).
 
 </div>
@@ -166,7 +163,6 @@ Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; K
 <div class="cite">
 Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al. (2018), <i>PNAS</i>.
 </div>
-
 ---
 
 # 3. Resultats Experimentals i Validació Creuada
@@ -202,10 +198,10 @@ Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al
 <div class="cols">
 <div class="card">
 
-## 🏛️ Gestió Ambiental i Recerca
-* **Alertes desplegables:** Espècies invasores, migradores fora de temporada, anomalies físiques o patologies visibles i fauna protegida (UICN).
-* **Indicadors ecològics:** Índex de **Shannon (H')**, **taxa de reproducció (% cries)**, noves aparicions/absències i risc viari (OSM).
-* **Col·laboració i Estàndards:** Xarxa multi-usuari, filtres modulables i exportació **Darwin Core (GBIF)** / **Camtrap DP**.
+## 🏛️ Gestió Ambiental, Marina i Recerca
+* **Multi-sensor:** Càmera/IR, tèrmica, aus, **ultrasons ratpenats (`kHz`)**, **cetacis**, **PIT-RFID**, **eDNA** i rastres.
+* **Indicadors i Seguiment:** **Índex RAI (100 dies)**, **Shannon (H')**, **% cries** i historial per **`individu_id`**.
+* **Privacitat i Estàndards:** Control **Privat vs. Compartit**, enmascarament (~1 km) i exportació **Darwin Core** / **Camtrap DP**.
 
 </div>
 <div>
@@ -221,7 +217,7 @@ Referència: Bubnicki et al. (2024), <i>Remote Sensing in Ecology and Conservati
 
 ---
 
-# 5. Anàlisi Crítica d'Errors i Evolució Tècnica
+# 5. Anàlisi Crítica d'Errors i Full de Ruta
 
 <div class="cols">
 <div class="card">
@@ -229,15 +225,14 @@ Referència: Bubnicki et al. (2024), <i>Remote Sensing in Ecology and Conservati
 ## 🔍 Anàlisi d'Errors (*Error Analysis*)
 * **Baseline CNN:** Confon la *geneta* nocturna (blanc i negre) amb un gat domèstic i intercanvia mustèlids (*fagina* vs. *mostela*).
 * **Transformer Multimodal:** Únic error en **desplaçament nocturn molt ràpid (*motion blur*)** on un teixó desenfocat es classifica com a fagina.
-* **Bioacústica:** Ultrasons de ratpenats (>25 kHz) requereixen espectrogrames expandits en temps (*Time Expansion 10x*).
+* **Bioacústica ultrasònica:** Ultrasons de quiròpters (>25 kHz) requereixen gravadores d'alta freqüència o expansió de temps (*10x*).
 
 </div>
 <div class="card">
 
-## 🚀 Evolució Tècnica i Transferència
-1. **Cascada Edge → Núvol:** Filtrar localment els fotogrames buits abans d'enviar a l'API multimodal.
-2. **Actualització normativa dinàmica:** Verificació d'estatus invasor i protecció vinculada a la data de registre (GBIF/iNaturalist).
-3. **Estàndards FAIR:** Interoperabilitat completa amb **Darwin Core** i **Camtrap DP**.
+## 🚀 Millores Implementades i Evolució
+* **Ja operatiu:** Mode **Cascada (Edge → Núvol)**, actualització normativa dinàmica per data, espectrogrames acústics, control **Privat/Compartit** i **Camtrap DP**.
+* **Pròxims passos:** Integració de classificadors acústics específics de quiròpters (*Tadarida* / *SonoBat*) i validació amb campanyes de camp multi-estació.
 
 </div>
 </div>
