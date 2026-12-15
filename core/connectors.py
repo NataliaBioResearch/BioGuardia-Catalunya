@@ -1061,3 +1061,109 @@ def convertir_a_darwin_core(df):
     dwc["identificationVerificationStatus"] = df.get("validacio", "⏳ Pendent")
     dwc["occurrenceRemarks"] = df["notes"]
     return dwc
+
+def prefiltrar_cascada_edge(bytes_arxiu, mime_type):
+    """Prefiltre local ràpid (MobileNetV3) per al Mode Cascada Edge -> Núvol."""
+    if not mime_type.startswith("video") and not mime_type.startswith("image"):
+        return True, "Àudio/Telemetria passa directe al model multimodal"
+    model, pesos = carregar_model_cnn_offline()
+    if model is None:
+        return True, "Model Edge no disponible, enviant al núvol"
+
+    if mime_type.startswith("video"):
+        b64_img = extreure_fotograma_base64(bytes_arxiu, 1.5)
+    else:
+        b64_img = f"data:image/jpeg;base64,{base64.b64encode(bytes_arxiu).decode('utf-8')}"
+
+    if not b64_img or "," not in b64_img:
+        return True, "Fotograma no extret, enviant al núvol"
+
+    raw_bytes = base64.b64decode(b64_img.split(",")[1])
+    arr = np.frombuffer(raw_bytes, np.uint8)
+    frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if frame is None:
+        return True, "Imatge no llegible"
+
+    img_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    preprocess = pesos.transforms()
+    batch = preprocess(img_pil).unsqueeze(0)
+    with torch.no_grad():
+        preds = model(batch).squeeze(0).softmax(0)
+        top_score = float(preds.max().item())
+        top_label = pesos.meta["categories"][int(preds.argmax().item())]
+
+    # Si la confiança màxima en qualsevol classe d'objecte/animal és ínfima (<4%), es descarta com a fons estàtic
+    if top_score < 0.04:
+        return False, f"Descartat pel filtre Edge local (fons sense activitat, conf. {top_score:.2f})"
+    return True, f"Validat per Edge ({top_label}, conf. {top_score:.2f}) -> Enviat al Transformer"
+
+def generar_espectrograma_base64(bytes_audio):
+    """Genera un espectrograma acústic/ultrasònic real amb FFmpeg per a bioacústica i quiròpters."""
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_in:
+        tmp_in.write(bytes_audio)
+        ruta_in = tmp_in.name
+    ruta_img = ruta_in + ".jpg"
+    try:
+        comanda = [
+            ffmpeg_exe, "-y", "-i", ruta_in,
+            "-lavfi", "showspectrumpic=s=320x180:mode=combined:color=viridis:legend=0",
+            "-frames:v", "1", ruta_img
+        ]
+        subprocess.run(comanda, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.exists(ruta_img):
+            with open(ruta_img, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+            return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        pass
+    finally:
+        if os.path.exists(ruta_in):
+            os.remove(ruta_in)
+        if os.path.exists(ruta_img):
+            os.remove(ruta_img)
+    return icona_audio_base64()
+
+def verificar_normativa_per_data(nom_cientific, lat, lon, data_utc_str=None, mode_online=True):
+    """Consulta dinàmica d'estatus invasor/introduït i protecció vinculada a la data de registre."""
+    if not mode_online or not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda", "homo sapiens"):
+        return None
+    try:
+        params = {"taxon_name": nom_cientific, "lat": lat, "lng": lon, "radius": 80, "per_page": 1}
+        if data_utc_str and re.match(r"^\d{4}-\d{2}-\d{2}$", str(data_utc_str)):
+            params["d2"] = data_utc_str
+        res = requests.get(f"{BASE_INAT}/observations", params=params, timeout=6).json()
+        if res.get("results"):
+            taxon = res["results"][0].get("taxon") or dict()
+            if taxon.get("introduced"):
+                return f"🚨 Espècie introduïda/invasora verificada (data ref. {data_utc_str or 'actual'})"
+            if taxon.get("threatened"):
+                return f"🛡️ Espècie protegida/amenaçada verificada (data ref. {data_utc_str or 'actual'})"
+    except Exception:
+        pass
+    return None
+
+def convertir_a_camtrap_dp(df):
+    """Exporta les observacions al format estàndard europeu Camtrap DP (observations.csv)."""
+    if df.empty:
+        return pd.DataFrame()
+    cdp = pd.DataFrame()
+    cdp["observationID"] = [f"obs_{idx+1:05d}" for idx in range(len(df))]
+    cdp["deploymentID"] = df["estacio"].apply(lambda e: re.sub(r"[^a-zA-Z0-9_-]", "_", str(e)))
+    cdp["mediaID"] = df["notes"].apply(lambda n: str(n).split("]")[0].replace("[", "") if "[" in str(n) else "media_01")
+    cdp["eventStart"] = df.apply(
+        lambda r: f"{r['data_utc']}T{r['hora_utc']}:00Z" if r["data_utc"] != "Sense data" and r["hora_utc"] != "Sense hora" else "",
+        axis=1
+    )
+    cdp["observationLevel"] = "event"
+    cdp["observationType"] = df["especie"].apply(lambda e: "human" if "Humà" in str(e) or "RGPD" in str(e) else "animal")
+    cdp["scientificName"] = df["nom_cientific"]
+    cdp["vernacularName"] = df["especie"]
+    cdp["count"] = df["agrupacio"].apply(lambda a: int(re.search(r"\d+", str(a)).group()) if re.search(r"\d+", str(a)) else 1)
+    cdp["lifeStage"] = df["edat_sexe"]
+    cdp["behavior"] = df["accio"]
+    cdp["individualID"] = df["individu_id"]
+    cdp["classificationMethod"] = df["sensor"].apply(lambda s: "machine" if "IA" in str(s) or "Edge" in str(s) else "human")
+    cdp["classificationConfidence"] = df["confianca_ia"]
+    cdp["observationComments"] = df["estat_sanitari"] + " | " + df["notes"].astype(str)
+    return cdp
