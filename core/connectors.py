@@ -672,6 +672,7 @@ def connectar_google_sheets(mode_online=True):
     except Exception:
         return None
 
+@st.cache_data(ttl=300, show_spinner="Carregant dades de la xarxa...")
 def carregar_dades_globals(ruta_local, columnes, mode_online=True):
     """Carrega les dades des de Google Sheets (si està configurat) o des del CSV local."""
     df = pd.DataFrame(columns=columnes)
@@ -710,6 +711,7 @@ def desar_dades_globals(df_nou, ruta_local, columnes, mode_online=True, sobreesc
         dades_llista = [df_net.columns.values.tolist()] + df_net.values.tolist()
         full.update(dades_llista)
     df_combinat.to_csv(ruta_local, index=False)
+    carregar_dades_globals.clear()
 
 def descobrir_biodiversitat_local(lat, lon, radi_km=10, max_especies=15, mode_online=True):
     if not mode_online:
