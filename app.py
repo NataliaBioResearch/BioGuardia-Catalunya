@@ -49,14 +49,19 @@ st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="
 
 st.markdown("""
 <style>
+    /* Fons general lleugerament càlid per donar relleu a les targetes blanques */
+    .stApp {
+        background-color: #f8fafc;
+    }
+
     /* Capçalera principal */
     .hero-box {
         background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
-        padding: 1.4rem 1.8rem;
+        padding: 1.5rem 1.9rem;
         border-radius: 14px;
         color: white;
         margin-bottom: 1.2rem;
-        box-shadow: 0 6px 18px rgba(6, 78, 59, 0.16);
+        box-shadow: 0 8px 20px rgba(6, 78, 59, 0.16);
     }
     .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
     .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
@@ -75,7 +80,7 @@ st.markdown("""
 
     /* Pestanyes principals i sub-pestanyes tipus píndola */
     button[data-baseweb="tab"] {
-        background-color: #f8fafc;
+        background-color: #ffffff;
         border-radius: 8px 8px 0 0;
         padding: 10px 18px;
         font-weight: 600;
@@ -112,11 +117,37 @@ st.markdown("""
         font-weight: 700;
     }
 
+    /* Contenidors amb vora (Filtres i Targetes de Detecció) */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #cbd5e1;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Zona de pujada d'arxius (Dropzone) */
+    section[data-testid="stFileUploaderDropzone"] {
+        background-color: #f0fdfa;
+        border: 2px dashed #0d9488;
+        border-radius: 12px;
+        transition: background-color 0.2s ease;
+    }
+    section[data-testid="stFileUploaderDropzone"]:hover {
+        background-color: #ccfbf1;
+    }
+
     /* Desplegables d'alertes i seccions */
     div[data-testid="stExpander"] {
         border-radius: 10px;
         border: 1px solid #e2e8f0;
         background-color: #ffffff;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    }
+
+    /* Alertes i avisos */
+    div[data-testid="stAlert"] {
+        border-radius: 10px;
+        border-left-width: 5px;
     }
 
     /* Botons d'acció i descàrrega */
