@@ -1535,3 +1535,31 @@ def generar_sintesi_i_alertes_correlacio(df, mode_online=True):
             hipotesis = [f"🔬 **Hipòtesi de treball:** Les condicions detectades ({'; '.join(troballes)}) modulen l'activitat i la distribució espacial de les espècies registrades."]
 
     return alertes_sig, hipotesis
+
+def cercar_literatura_cientifica(nom_cientific, tema_extra="biodiversity conservation disease invasive", max_resultats=4):
+    """Consulta OpenAlex API (articles científics, revistes i tesis doctorals) per a l'espècie o alerta."""
+    if not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda"):
+        return []
+    try:
+        url = "https://openalex.org"
+        params = {
+            "search": f"{nom_cientific} {tema_extra}",
+            "sort": "publication_date:desc",
+            "per-page": max_resultats
+        }
+        res = requests.get(url, params=params, timeout=7).json()
+        articles = []
+        for w in res.get("results", []):
+            titol = w.get("title") or "Sense títol"
+            any_pub = w.get("publication_year") or ""
+            doi = w.get("doi") or w.get("id") or ""
+            tipus = w.get("type") or "article"
+            articles.append({
+                "titol": titol,
+                "any": any_pub,
+                "tipus": tipus,
+                "enllac": doi
+            })
+        return articles
+    except Exception:
+        return []
