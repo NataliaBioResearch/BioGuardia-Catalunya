@@ -49,27 +49,90 @@ st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="
 
 st.markdown("""
 <style>
+    /* Capçalera principal */
     .hero-box {
         background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
         padding: 1.4rem 1.8rem;
-        border-radius: 12px;
+        border-radius: 14px;
         color: white;
         margin-bottom: 1.2rem;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+        box-shadow: 0 6px 18px rgba(6, 78, 59, 0.16);
     }
-    .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; }
+    .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
     .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
-    div[data-testid="stMetric"] {
-        background-color: #f8fafc;
-        border: 1px solid #e2e8f0;
-        padding: 12px 16px;
+
+    /* Barra lateral més neta i amb contrast suau */
+    section[data-testid="stSidebar"] {
+        background-color: #f1f5f9;
+        border-right: 1px solid #e2e8f0;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] {
+        background-color: #ffffff;
         border-radius: 10px;
-        border-left: 4px solid #0d9488;
+        border: 1px solid #cbd5e1;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    /* Pestanyes principals i sub-pestanyes tipus píndola */
+    button[data-baseweb="tab"] {
+        background-color: #f8fafc;
+        border-radius: 8px 8px 0 0;
+        padding: 10px 18px;
+        font-weight: 600;
+        color: #475569;
+        border-bottom: 2px solid transparent;
+        transition: all 0.2s ease;
+    }
+    button[data-baseweb="tab"]:hover {
+        background-color: #ecfdf5;
+        color: #064e3b;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        background-color: #ecfdf5;
+        color: #064e3b !important;
+        border-bottom: 3px solid #0d9488 !important;
+    }
+
+    /* Targetes de mètriques (RAI, Shannon, Captures) */
+    div[data-testid="stMetric"] {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        padding: 14px 18px;
+        border-radius: 12px;
+        border-left: 5px solid #0d9488;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    div[data-testid="stMetric"]:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 14px rgba(13, 148, 136, 0.12);
+    }
+    div[data-testid="stMetricValue"] {
+        color: #064e3b;
+        font-weight: 700;
+    }
+
+    /* Desplegables d'alertes i seccions */
+    div[data-testid="stExpander"] {
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        background-color: #ffffff;
+    }
+
+    /* Botons d'acció i descàrrega */
+    div.stButton > button, div.stDownloadButton > button {
+        border-radius: 8px;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+    div.stButton > button:hover, div.stDownloadButton > button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.08);
     }
 </style>
 <div class="hero-box">
     <h1>🌿 BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat</h1>
-    <p>Anàlisi multimodal (Òptica, IR, Tèrmica, Bioacústica i Radiofreqüència), UTC, Etologia, Entorn OSM, Mode Dual i Darwin Core.</p>
+    <p>Anàlisi multimodal (Òptica, IR, Tèrmica, Bioacústica, Ultrasons, Cetacis, eDNA), Satèl·lit, UTC i Darwin Core.</p>
 </div>
 """, unsafe_allow_html=True)
 
