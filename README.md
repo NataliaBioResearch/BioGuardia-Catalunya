@@ -1,15 +1,13 @@
 # 🌿 BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat
 
 <p align="left">
-  <a href="https://bioguardia-catalunya-v9ftrno7olgatgq3waucnv.streamlit.app/">
-    <img src="https://shields.io" alt="Streamlit App">
+  <a href="https://streamlit.app">
+    <img src="https://shields.io" + "/badge/Streamlit_App-Activa-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit App">
   </a>
-  <img src="https://shields.io" alt="Python">
-  <img src="https://shields.io" alt="AI Architecture">
-  <img src="https://shields.io" alt="Standard">
+  <img src="https://shields.io" + "/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://shields.io" + "/badge/AI-Multimodal_%2B_Edge_CNN-0D9488?style=for-the-badge" alt="AI Architecture">
+  <img src="https://shields.io" + "/badge/Standard-Darwin_Core_%7C_Camtrap_DP-16A34A?style=for-the-badge" alt="Standard">
 </p>
-
-**BioGuardia Catalunya** és una plataforma integral de codi obert desenvolupada per **Natàlia Ràfols**, basada en **Intel·ligència Artificial Multimodal** i **Ciència de Dades Ambientals**, per a l'automatització del seguiment de fauna i flora terrestre i marina, la detecció primerenca d'espècies invasores o plagues, l'avaluació de benestar animal i l'anàlisi d'impacte climàtic, atmosfèric i territorial.
 
 ---
 
