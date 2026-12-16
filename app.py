@@ -656,23 +656,17 @@ with tab2:
                 else:
                     st.dataframe(df_g.drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
 
-    with st.expander("🤝 Xarxa Col·laborativa: Incorporar i agrupar registres d'altres estacions o usuaris"):
-        st.write("Puja fitxers CSV o Excel (`.xlsx`) d'altres càmeres, anys o investigadors per analitzar l'evolució conjunta.")
-        col_c1, col_c2 = st.columns([2, 1])
-        arxius_ext = col_c1.file_uploader(
-            "Selecciona fitxers CSV o Excel externs",
-            type=["csv", "xlsx"],
-            accept_multiple_files=True,
-            key="uploader_colab"
-        )
-        nom_colab = col_c2.text_input("Nom de l'observador / Campanya", placeholder="Ex: Grup Natura Montseny 2024")
-        if arxius_ext and st.button("🔗 Fusionar amb la Base de Dades Global"):
-            total_afegits = 0
-            for f_ext in arxius_ext:
-                df_tmp = pd.read_csv(f_ext) if f_ext.name.endswith(".csv") else pd.read_excel(f_ext)
-                total_afegits += importar_i_fusionar_externs(df_tmp, nom_colab, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-            st.success(f"✅ S'han integrat i normalitzat {total_afegits} registres a la xarxa global!")
-            st.rerun()
+    with st.expander("🤝 Xarxa Col·laborativa (Importar i enriquir CSV / Excel extern)", expanded=False):
+            arxiu_extern = st.file_uploader("Puja un CSV o Excel descarregat (GBIF, iNaturalist, eBird, campanyes pròpies):", type=["csv", "xlsx"])
+            if arxiu_extern is not None:
+                df_pujat = pd.read_csv(arxiu_extern) if arxiu_extern.name.endswith(".csv") else pd.read_excel(arxiu_extern)
+                st.write(f"S'han detectat **{len(df_pujat)} files** amb columnes: `{', '.join(df_pujat.columns[:8])}...`")
+                if st.button("✨ Homogeneïtzar i enriquir amb clima, aire, altitud i taxonomia"):
+                    with st.spinner("Enriquint registres externs en UTC..."):
+                        df_pujat_enriquit = homogeneitzar_i_enriquir_csv_extern(df_pujat, COLUMNES, mode_online=mode_online)
+                        desar_dades_globals(df_pujat_enriquit, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+                        st.success(f"✅ {len(df_pujat_enriquit)} registres externs homogeneïtzats, enriquits i integrats!")
+                        st.rerun()
 
     if df_g.empty:
         st.info("Encara no hi ha registres. Puja clips a la Pestanya 1 o importa un fitxer col·laboratiu per començar.")
