@@ -404,6 +404,25 @@ with st.sidebar:
         radi_mapa = st.slider("Radi mapa (km)", min_value=1, max_value=25, value=5)
 
     st.divider()
+    if mode_online:
+        if st.button("🔄 Sincronitzar cites Catalunya ara", use_container_width=True, help="Descarrega les darreres observacions públiques d'iNaturalist i GBIF a Catalunya"):
+            with st.spinner("Sincronitzant cites recents de Catalunya (GBIF + iNaturalist)..."):
+                try:
+                    from scripts.sincronitzar_catalunya import obtenir_inaturalist_historic_i_recent, obtenir_gbif_historic_catalunya
+                    nous_reg = obtenir_inaturalist_historic_i_recent(pagines=1, per_pagina=25) + obtenir_gbif_historic_catalunya(anys=(2026,), limit_per_any=25)
+                    if nous_reg:
+                        df_actual = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+                        df_combinat = pd.concat([df_actual, pd.DataFrame(nous_reg)], ignore_index=True)
+                        for c in COLUMNES:
+                            if c not in df_combinat.columns:
+                                df_combinat[c] = "N/D"
+                        df_combinat = df_combinat[COLUMNES].drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="first")
+                        desar_dades_globals(df_combinat, RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
+                        carregar_dades_globals.clear()
+                        st.success(f"✅ Sincronitzat! Total: {len(df_combinat)} registres.")
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"Error en sincronitzar: {e}")
     if not mode_online:
         st.caption("📴 Emmagatzematge: **Local (Offline)**")
     elif connectar_google_sheets(mode_online=True) is not None:
