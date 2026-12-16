@@ -79,6 +79,8 @@ L'aplicació s'ha desenvolupat de forma modular (`app.py` i `core/connectors.py`
 * **Gestió de privacitat i protecció de dades sensibles:** Permet treballar amb estudis en mode **🔒 Privat** o **🌐 Compartit** fila per fila, anonimitza persones mitjançant visió per computador (*OpenCV* RGPD) i aplica **enmascarament espacial (~1 km)** en exportar cites d'espècies amenaçades (UICN) o confidencials.
 * **Indicadors ecològics i estàndards FAIR:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, **Índex d'Abundància Relativa (RAI per 100 dies actius)**, **taxa de reproducció (% cries)**, historial de recaptures per **`individu_id`** i exportació directa a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** (Bubnicki et al., 2024) i **Dossier Científic**.
 
+![Figura 1. Plataforma BioGuardia Catalunya: deteccions multimodals, fotogrames, ona sonora i alertes desplegables](docs/img/captura_app_deteccions.png)
+
 ### 3.2 Resultats Experimentals: Baselines vs. Transformer Multimodal
 
 Els resultats obtinguts al Jupyter Notebook d'avaluació (`notebooks/avaluacio_models.ipynb`) sobre el conjunt de validació són els següents:
