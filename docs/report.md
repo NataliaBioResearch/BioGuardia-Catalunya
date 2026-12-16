@@ -113,9 +113,9 @@ L'anàlisi detallada de les matrius de confusió revela patrons d'error diferenc
 
 ### 4.2 Limitacions del Sistema i Línies de Millora Implementades
 
-1. **Escalabilitat i latència en campanyes massives:** Mentre que el model *Edge CNN* processa un fotograma en ~0,15 segons, el model multimodal requereix ~2,8 segons per fragment de 25 segons. Per optimitzar el consum en grans volums de dades, s'incorpora un **mode híbrid en cascada (Edge → Núvol)** que filtra localment els fotogrames sense fauna abans d'invocar l'API multimodal.
-2. **Actualització dinàmica d'estatus normatiu:** Com que els catàlegs d'espècies invasores i els graus de protecció evolucionen amb el temps, el sistema consulta en línia els registres taxonòmics de **GBIF** i **iNaturalist** associats a la data de captura per detectar canvis d'estatus introduït o d'amenaça sense dependre únicament de llistes estàtiques.
-3. **Interoperabilitat amb estàndards europeus de fototrampeig:** A més de **Darwin Core**, el sistema integra l'exportació al format **Camtrap DP** (*Camera Trap Data Package*, Bubnicki et al., 2024), facilitant l'intercanvi directe de dades amb xarxes europees de monitoratge.
+1. **Optimització de latència i cost en campanyes massives:** El **Mode Híbrid en Cascada (`Edge → Núvol`)** ja operatiu filtra localment amb `MobileNetV3` (~0,15 s) els fotogrames buits abans d'invocar l'API multimodal (~2,8 s).
+2. **Actualització normativa dinàmica i literatura científica:** La consulta en línia a **GBIF**, **iNaturalist** (per data de captura) i **OpenAlex** manté actualitzats els estatus de protecció, invasores i literatura sobre brots sanitaris o plagues sense dependre de llistes estàtiques.
+3. **Evolució futura:** Integració nativa de classificadors acústics específics per a ultrasons de quiròpters (*Tadarida* / *SonoBat*) i validació amb campanyes de camp multi-estació a llarg termini.
 
 ---
 
