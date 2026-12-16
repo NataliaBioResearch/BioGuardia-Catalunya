@@ -255,6 +255,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
         "agrupacio": agrupacio,
         "edat_sexe": edat_sexe,
         "estat_sanitari": estat_sanitari,
+        "benestar_animal": benestar,
         "estat_ecologic": estat_eco,
         "fenologia": feno,
         "sensor": sensor_etiqueta,
