@@ -960,7 +960,8 @@ with tab2:
             )
 
             if st.button("💾 Desar i sincronitzar validacions"):
-                df_g.update(df_editat)
+                df_g.update(df_editat.replace("—", "N/D"))
+
                 compartits = df_g[df_g["visibilitat"].astype(str).str.startswith("🌐")]
                 privats = df_g[df_g["visibilitat"].astype(str).str.startswith("🔒")]
                 st.session_state.registres_privats = privats[COLUMNES].copy()
