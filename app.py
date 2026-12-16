@@ -286,68 +286,67 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     return fila
 
 with st.sidebar:
-    st.title("⚙️ Mode i Sensors")
-    mode_execucio = st.radio(
-        "Connectivitat i motor IA:",
-        options=[
-            "🌐 Online (Multimodal + APIs)",
-            "⚡ Cascada (Prefiltre Edge -> Núvol)",
-            "📴 Offline / Edge (CNN Local)"
-        ],
-        index=0,
-        help="El Mode Cascada filtra localment els fotogrames buits abans d'enviar-los al núvol."
-    )
-    mode_online = not mode_execucio.startswith("📴")
-    mode_cascada = mode_execucio.startswith("⚡")
+    st.markdown("### ⚙️ Configuració de Camp")
 
-    tipus_sensor = st.selectbox(
-        "Modalitat de Sensor / Font:",
-        options=[
-            "📷 Càmera Òptica / Infrarojos",
-            "🌡️ Càmera Tèrmica (Infraroig llunyà)",
-            "🎙️ Ecosó / Gravadora Bioacústica (Aus/Amfibis)",
-            "🦇 Detector d'Ultrasons / Ratpenats (kHz)",
-            "🐋 Hidròfon / Bioacústica Marina (Cetacis)",
-            "📡 Radiofreqüència / Telemetria (VHF-GPS / PIT-RFID)",
-            "🧬 ADN Ambiental (eDNA / Metabarcoding)",
-            "🐾 Rastres Indirectes / Transecte (Petjades/Excrements)"
-        ]
-    )
+    with st.expander("🤖 1. Motor IA i Privacitat", expanded=True):
+        mode_execucio = st.radio(
+            "Connectivitat:",
+            options=[
+                "🌐 Online (Multimodal + APIs)",
+                "⚡ Cascada (Edge → Núvol)",
+                "📴 Offline (CNN Local)"
+            ],
+            index=0,
+            help="Cascada filtra fotogrames buits localment abans de pujar-los al núvol."
+        )
+        mode_online = not mode_execucio.startswith("📴")
+        mode_cascada = mode_execucio.startswith("⚡")
 
-    visibilitat_defecte = st.radio(
-        "Privacitat de les dades de l'estudi:",
-        options=["🌐 Compartit (Xarxa Comuna)", "🔒 Privat (Estudi Confidencial)"],
-        index=0,
-        help="Els registres privats es mantenen només a la teva sessió fins que decideixis compartir-los."
-    )
+        visibilitat_defecte = st.radio(
+            "Privacitat de l'estudi:",
+            options=["🌐 Compartit (Xarxa Comuna)", "🔒 Privat (Confidencial)"],
+            index=0,
+            help="Els registres privats només són visibles a la teva sessió."
+        )
 
-    st.divider()
-    st.title("📍 Geolocalització")
-    st.write("Opcional: activa el GPS o escriu un indret (s'omplirà sol si el vídeo en té):")
-    ubicacio_gps = streamlit_geolocation()
+    with st.expander("📡 2. Tipus de Sensor", expanded=True):
+        tipus_sensor = st.selectbox(
+            "Font de captura:",
+            options=[
+                "📷 Càmera Òptica / Infrarojos",
+                "🌡️ Càmera Tèrmica (IR llunyà)",
+                "🎙️ Ecosó / Bioacústica (Aus/Amfibis)",
+                "🦇 Ultrasons / Ratpenats (kHz)",
+                "🐋 Hidròfon / Cetacis (Marí)",
+                "📡 Telemetria (VHF-GPS / PIT-RFID)",
+                "🧬 ADN Ambiental (eDNA)",
+                "🐾 Rastres / Transecte"
+            ],
+            label_visibility="collapsed"
+        )
 
-    if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
-        st.session_state.lat_auto = float(ubicacio_gps["latitude"])
-        st.session_state.lon_auto = float(ubicacio_gps["longitude"])
-        st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
-        st.success(f"GPS actiu: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
+    with st.expander("📍 3. Ubicació i Radi (Opcional)", expanded=False):
+        st.caption("S'omple sol des del GPS/OCR de l'arxiu, o pots fixar-ho aquí:")
+        ubicacio_gps = streamlit_geolocation()
+        if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
+            st.session_state.lat_auto = float(ubicacio_gps["latitude"])
+            st.session_state.lon_auto = float(ubicacio_gps["longitude"])
+            st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
+            st.success(f"GPS: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
 
-    nom_estacio = st.text_input(
-        "Nom de l'indret / Estació",
-        value=st.session_state.estacio_auto,
-        placeholder="Es detectarà del vídeo..."
-    )
-    lat = st.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="En blanc")
-    lon = st.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="En blanc")
-    radi_mapa = st.slider("Radi d'exploració (km)", min_value=1, max_value=25, value=5)
+        nom_estacio = st.text_input("Nom d'estació:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
+        c_lat, c_lon = st.columns(2)
+        lat = c_lat.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="Auto")
+        lon = c_lon.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="Auto")
+        radi_mapa = st.slider("Radi mapa (km)", min_value=1, max_value=25, value=5)
 
     st.divider()
     if not mode_online:
-        st.caption("📴 Base de dades: **CSV Local (Mode Edge sense xarxa)**")
+        st.caption("📴 Emmagatzematge: **Local (Offline)**")
     elif connectar_google_sheets(mode_online=True) is not None:
-        st.caption("☁️ Base de dades: **Google Sheets connectat**")
+        st.caption("☁️ Emmagatzematge: **Google Sheets**")
     else:
-        st.caption("💾 Base de dades: **CSV Local**")
+        st.caption("💾 Emmagatzematge: **CSV Xarxa Catalunya**")
 
 tab1, tab2, tab3 = st.tabs([
     "🤖 1. Càmera / Sensors IA i Mapa",
