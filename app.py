@@ -647,18 +647,21 @@ with tab2:
             "🧑‍🔬 Validació Experta i Exportació"
         ])
 
-        with sub_tab1:
-            alertes_corr, hipotesis_eco = generar_sintesi_i_alertes_correlacio(df_filtrat, mode_online=mode_online)
-            if alertes_corr or hipotesis_eco:
-                with st.expander(f"🧠 Correlacions Significatives i Hipòtesis Ecològiques ({len(alertes_corr)} alerta/es)", expanded=True):
-                    for al in alertes_corr:
-                        st.warning(al)
-                    if hipotesis_eco:
-                        st.markdown("##### 🔬 Hipòtesis de Recerca Generades Automàticament")
-                        for h in hipotesis_eco:
-                            st.info(h)
-            else:
-                st.success("✅ No s'han detectat anomalies crítiques ni superacions de llindars en el conjunt filtrat.")
+               with sub_tab1:
+            _, alertes_brot, esp_critiques = avaluar_emergencia_sanitaria_i_risc(df_filtrat)
+            if alertes_brot:
+                for ab in alertes_brot:
+                    st.error(ab)
+                if mode_online and esp_critiques:
+                    with st.expander("📚 Literatura Científica i Tesis Recents sobre aquests Brots / Plagues (OpenAlex)", expanded=True):
+                        for sp_c in esp_critiques[:2]:
+                            st.markdown(f"**Publicacions recents per a *{sp_c}*:**")
+                            arts = cercar_literatura_cientifica(sp_c, tema_extra="outbreak disease invasive management", max_resultats=3)
+                            if arts:
+                                for a in arts:
+                                    st.markdown(f"* [{a['titol']}]({a['enllac']}) ({a['any']} · *{a['tipus']}*)")
+                            else:
+                                st.caption("Sense resultats recents a OpenAlex per a aquesta cerca.")
 
         with sub_tab2:
             individus_unics = sorted([i for i in df_filtrat["individu_id"].dropna().unique() if i not in ("", "Sense ID", "Indeterminat")])
