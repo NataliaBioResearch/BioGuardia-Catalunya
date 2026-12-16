@@ -357,7 +357,7 @@ tab1, tab2, tab3 = st.tabs([
 with tab1:
     if lat is not None and lon is not None:
         st.subheader(f"🗺️ Mapa interactiu: {nom_estacio or 'Ubicació seleccionada'}")
-        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
+               df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
         capa_punts = pdk.Layer(
             "ScatterplotLayer",
@@ -370,15 +370,30 @@ with tab1:
             pickable=True
         )
 
+        df_g_mapa = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+        df_risc, _, _ = avaluar_emergencia_sanitaria_i_risc(df_g_mapa)
+        capes_mapa = [capa_punts]
+        if not df_risc.empty:
+            capa_calor = pdk.Layer(
+                "HeatmapLayer",
+                data=df_risc,
+                get_position=["lon", "lat"],
+                get_weight="pes_risc",
+                radiusPixels=45,
+                intensity=1.2,
+                threshold=0.15
+            )
+            capes_mapa.append(capa_calor)
+
         st.pydeck_chart(
             pdk.Deck(
-                layers=[capa_punts],
+                layers=capes_mapa,
                 initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
                 tooltip={"text": "{etiqueta}\n{data_obs}"}
             ),
             use_container_width=True
         )
-        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist (en Mode Online)")
+        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
     else:
         st.info("📍 Geolocalització en blanc. El sistema llegirà la ubicació directament del vídeo o nom de l'arxiu (o pots activar el GPS al menú esquerre).")
 
