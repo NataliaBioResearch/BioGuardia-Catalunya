@@ -1562,3 +1562,77 @@ def cercar_literatura_cientifica(nom_cientific, tema_extra="biodiversity conserv
         return articles
     except Exception:
         return []
+
+def obtenir_client_gemini():
+    """Retorna el client oficial de Gemini si hi ha clau API configurada."""
+    api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    return genai.Client(api_key=api_key, vertexai=False)
+
+def avaluar_emergencia_sanitaria_i_risc(df):
+    """Calcula el pes de risc territorial per al Mapa de Calor i detecta brots sanitaris/plagues (<15 dies)."""
+    punts_risc = []
+    alertes_brot = []
+    especies_critiques = []
+
+    if df is None or df.empty:
+        return pd.DataFrame(), [], []
+
+    for _, row in df.iterrows():
+        try:
+            lat_v = float(row["lat"])
+            lon_v = float(row["lon"])
+        except Exception:
+            continue
+
+        pes = 1.0
+        motius = []
+        if "Invasora" in str(row.get("estat_ecologic", "")) or "Exòtica" in str(row.get("estat_ecologic", "")):
+            pes += 4.0
+            motius.append("Invasora")
+        if any(k in str(row.get("estat_sanitari", "")) for k in ("Anomalia", "Patologia", "Traumatisme", "Ferit", "Sarna", "Coixesa")):
+            pes += 5.0
+            motius.append("Patologia/Lesió")
+        if any(k in str(row.get("benestar_animal", "")) for k in ("Estrès", "Fugida", "Desorientació")):
+            pes += 3.0
+            motius.append("Estrès/Baix benestar")
+        if "Carretera" in str(row.get("entorn_osm", "")) or "CRÍTIC" in str(row.get("llindar_ambiental", "")):
+            pes += 3.0
+            motius.append("Pressió viària/ambiental")
+
+        punts_risc.append({
+            "lat": lat_v,
+            "lon": lon_v,
+            "pes_risc": pes,
+            "detall": f"{row.get('especie', '')} ({', '.join(motius) if motius else 'Activitat normal'})"
+        })
+
+    df_valid = df.copy()
+    df_valid["dt_parsed"] = pd.to_datetime(df_valid["data_utc"], errors="coerce")
+
+    for (estacio, nom_cien), grup in df_valid.groupby(["estacio", "nom_cientific"]):
+        if str(nom_cien).lower() in ("indeterminat", "desconeguda", ""):
+            continue
+        grup_ord = grup.dropna(subset=["dt_parsed"]).sort_values("dt_parsed")
+        if len(grup_ord) < 2:
+            continue
+
+        span_dies = (grup_ord["dt_parsed"].max() - grup_ord["dt_parsed"].min()).days
+        if span_dies <= 15:
+            afectats_salut = grup_ord[
+                grup_ord["estat_sanitari"].astype(str).str.contains("Anomalia|Patologia|Traumatisme|Ferit|Sarna", na=False) |
+                grup_ord["benestar_animal"].astype(str).str.contains("Estrès|Fugida|Desorientació", na=False)
+            ]
+            if len(afectats_salut) >= 2:
+                esp_nom = grup_ord.iloc[0]["especie"]
+                alertes_brot.append(f"🚨 **EMERGÈNCIA SANITÀRIA / BENESTAR ({estacio}):** {len(afectats_salut)} individus de *{esp_nom}* (*{nom_cien}*) amb patologies o estrès agut en {span_dies} dies.")
+                especies_critiques.append(nom_cien)
+
+            es_plaga = grup_ord["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False).any()
+            if es_plaga and len(grup_ord) >= 3:
+                esp_nom = grup_ord.iloc[0]["especie"]
+                alertes_brot.append(f"🪲 **ALERTA D'EXPLOSIÓ DE PLAGA / INVASORA ({estacio}):** {len(grup_ord)} registres acumulats de *{esp_nom}* (*{nom_cien}*) en {span_dies} dies.")
+                especies_critiques.append(nom_cien)
+
+    return pd.DataFrame(punts_risc), alertes_brot, list(set(especies_critiques))
