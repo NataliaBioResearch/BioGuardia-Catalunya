@@ -420,75 +420,47 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     return fila
 
 with st.sidebar:
-    st.markdown("### 🧭 Panell de Control")
-    st.caption("No cal tocar res si fas un ús habitual; ja està llest per començar.")
+    st.markdown("### ⚙️ Opcions Generals")
+    st.caption("Configuració global per a tota la sessió:")
 
-    with st.expander("1. Com vols analitzar?", expanded=True):
-        mode_execucio = st.radio(
-            "Tria la manera de treballar:",
-            options=[
-                "🌐 Anàlisi completa (Recomanat)",
-                "⚡ Estalvi de temps (Nomésclips amb moviment)",
-                "📴 Mode sense internet (Bàsic)"
-            ],
-            index=0
-        )
-        mode_online = not mode_execucio.startswith("📴")
-        mode_cascada = mode_execucio.startswith("⚡")
+    mode_execucio = st.radio(
+        "Mode de processament:",
+        options=[
+            "🌐 Complet (IA + Clima + Mapes)",
+            "⚡ Ràpid (Només clips amb moviment)",
+            "📴 Sense internet (Local bàsic)"
+        ],
+        index=0
+    )
+    mode_online = not mode_execucio.startswith("📴")
+    mode_cascada = mode_execucio.startswith("⚡")
 
-        if mode_execucio.startswith("🌐"):
-            st.info("💡 **Què farà:** Identificarà espècies i cercarà automàticament el clima, mapa i normativa.")
-        elif mode_execucio.startswith("⚡"):
-            st.info("💡 **Què farà:** Descartarà ràpidament els vídeos buits (vent/fulles) i només analitzarà on hi hagi animals.")
-        else:
-            st.info("💡 **Què farà:** Treballarà només amb el teu ordinador, sense gastar dades ni connectar-se a internet.")
-
-        visibilitat_defecte = st.radio(
-            "Vols compartir les teves cites?",
-            options=[
-                "🌐 Sí, a la xarxa oberta",
-                "🔒 No, guardar-ho només per a mi"
-            ],
-            index=0
-        )
-        if visibilitat_defecte.startswith("🌐"):
-            st.caption("✔️ Es sumarà al mapa i gràfiques generals de Catalunya.")
-        else:
-            st.caption("✔️ Quedarà ocult a la resta d'usuaris (ideal per a espècies sensibles).")
-
-    with st.expander("2. Amb què has gravat?", expanded=True):
-        tipus_sensor = st.selectbox(
-            "Selecciona el tipus d'arxiu o aparell:",
-            options=[
-                "📷 Càmera de fotos, vídeo o visió nocturna",
-                "🌡️ Càmera tèrmica (calor)",
-                "🎙️ Gravadora de so (aus, granotes...)",
-                "🦇 Detector d'ultrasons (ratpenats)",
-                "🐋 Hidròfon marí (dofins, balenes)",
-                "📡 Collar GPS o xip d'identificació",
-                "🧬 Mostra d'ADN (aigua o terra)",
-                "🐾 Foto de petjades, plomes o rastres"
-            ]
-        )
-
-    with st.expander("3. On s'ha fet la captura?", expanded=False):
-        st.caption("Si l'arxiu ja porta GPS, el llegirà sol. Si no, el pots posar aquí:")
-        ubicacio_gps = streamlit_geolocation()
-        if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
-            st.session_state.lat_auto = float(ubicacio_gps["latitude"])
-            st.session_state.lon_auto = float(ubicacio_gps["longitude"])
-            st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
-            st.success(f"Ubicació trobada: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
-
-        nom_estacio = st.text_input("Nom del lloc:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
-        c_lat, c_lon = st.columns(2)
-        lat = c_lat.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="Auto")
-        lon = c_lon.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="Auto")
-        radi_mapa = st.slider("Àrea del mapa (km)", min_value=1, max_value=25, value=5)
+    if mode_execucio.startswith("🌐"):
+        st.caption("✔️ Identifica espècies i creua clima, satèl·lit i normativa.")
+    elif mode_execucio.startswith("⚡"):
+        st.caption("✔️ Filtra clips buits (vent/fulles) abans d'analitzar.")
+    else:
+        st.caption("✔️ Treballa sense connexió amb el model local.")
 
     st.divider()
+
+    visibilitat_defecte = st.radio(
+        "Privacitat de les noves cites:",
+        options=[
+            "🌐 Compartit (Xarxa oberta)",
+            "🔒 Privat (Només per a mi)"
+        ],
+        index=0
+    )
+    if visibilitat_defecte.startswith("🌐"):
+        st.caption("✔️ Visible als mapes i gràfiques generals de Catalunya.")
+    else:
+        st.caption("✔️ Ocult a la resta d'usuaris (estudis sensibles).")
+
+    st.divider()
+
     if mode_online:
-        if st.button("🔄 Portar noves cites de Catalunya", use_container_width=True, help="Afegeix les darreres observacions públiques d'iNaturalist i GBIF"):
+        if st.button("🔄 Actualitzar cites de Catalunya", use_container_width=True, help="Afegeix les darreres observacions públiques d'iNaturalist i GBIF"):
             with st.spinner("Actualitzant cites recents de Catalunya..."):
                 try:
                     from scripts.sincronitzar_catalunya import obtenir_inaturalist_historic_i_recent, obtenir_gbif_historic_catalunya, normalitzar_noms_existents_cat, completar_dades_ambientals_pendents
@@ -509,12 +481,7 @@ with st.sidebar:
                 except Exception as e:
                     st.error(f"Error en actualitzar: {e}")
 
-    if not mode_online:
-        st.caption("📴 Treballant en mode local")
-    elif connectar_google_sheets(mode_online=True) is not None:
-        st.caption("☁️ Connectat al núvol (Google Sheets)")
-    else:
-        st.caption("💾 Dades desades a la xarxa local")
+    st.caption("☁️ Connectat a Google Sheets" if (mode_online and connectar_google_sheets(mode_online=True) is not None) else ("📴 Mode local" if not mode_online else "💾 Base de dades sincronitzada"))
 
 tab1, tab2, tab3 = st.tabs([
     "🤖 1. Càmera / Sensors IA i Mapa",
