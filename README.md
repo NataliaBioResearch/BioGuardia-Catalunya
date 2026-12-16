@@ -17,7 +17,6 @@
 4. **Enriquiment Ambiental, Satèl·lit i Pressions Antròpiques:** Creua cada cita en temps universal (**UTC**) amb meteorologia horària (*Open-Meteo*), altitud (*Copernicus DEM*), hàbitat/cultius (*OpenStreetMap*), **teledetecció satèl·lit del terreny (400×400 m)**, **qualitat de l'aire ($\text{PM}_{2.5}, \text{PM}_{10}, \text{NO}_2$)**, **trànsit aeri i drons (*OpenSky*)**, i calendari de vedes de caça i pesca.
 5. **Mapes de Calor de Risc i Literatura Científica Automatitzada:** Projecta **hotspots de risc territorial (Heatmap)**, dispara **alertes epidemiològiques o de plaga** (<15 dies), formula **hipòtesis ecològiques** a partir de correlacions significatives i recupera articles i tesis recents via **OpenAlex API**.
 6. **Privacitat RGPD, Control d'Estudis Confidencials i Estàndards FAIR:** Difumina persones automàticament (*OpenCV*), gestiona registres en mode **🔒 Privat** o **🌐 Compartit**, enmascara coordenades sensibles (~1 km) i exporta a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** i **Dossier Científic**.
-...
 
 ## 🏗️ Arquitectura del Sistema
 
