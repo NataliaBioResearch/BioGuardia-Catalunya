@@ -519,25 +519,28 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
 
     client = genai.Client(api_key=api_key, vertexai=False)
 
-    prompt = f"""
-    Ets un biòleg expert en fauna, etologia, bioacústica (aus, ratpenats en kHz, cetacis), imatge tèrmica, telemetria/RFID i ADN ambiental (eDNA).
+        prompt = f"""
+    Ets un biòleg expert en fauna, flora, fongs, etologia, bioacústica (aus, ratpenats en kHz, cetacis), imatge tèrmica, telemetria/RFID i ADN ambiental (eDNA).
     Nom de l'arxiu original: "{nom_arxiu}" | Modalitat de sensor: "{tipus_sensor}"
 
     TASCA PRINCIPAL:
-    1. FILTRATGE DE SOROLL (ANTI-FALSOS POSITIUS): Si un fragment o arxiu conté ÚNICAMENT soroll ambiental (vent, pluja, onatge, fulles movent-se o fals disparament sense fauna ni persones), marca "es_soroll": true. Si hi ha fauna, rastres, eDNA o persones identificables, marca "es_soroll": false.
+    1. FILTRATGE DE SOROLL I AGENTS EXTERNS:
+       - Si l'arxiu conté ÚNICAMENT soroll ambiental natural (vent, pluja, onatge, fulles) sense fauna, flora singular, persones ni agents externs pertorbadors, marca "es_soroll": true.
+       - Si hi ha fauna, flora/fongs, rastres, eDNA, persones O agents externs pertorbadors (dron/UAV, helicòpter/avioneta, tret/detonació, maquinària forestal/agrícola), marca "es_soroll": false i anota l'agent extern a "notes".
     2. DISCRIMINACIÓ D'ESPÈCIES I MODALITATS (IGUALS VS. DIFERENTS):
-       - ESPÈCIES DIFERENTS: Si a la mateixa imatge, àudio o mostra apareixen DUES O MÉS ESPÈCIES DIFERENTS, CREA UNA ENTRADA JSON SEPARADA PER A CADA ESPÈCIE.
+       - ESPÈCIES DIFERENTS: Si apareixen DUES O MÉS ESPÈCIES DIFERENTS, CREA UNA ENTRADA JSON SEPARADA PER A CADA ESPÈCIE.
        - MATEIXA ESPÈCIE: Si apareixen diversos individus de la MATEIXA ESPÈCIE alhora, registra'ls en UNA SOLA ENTRADA indicant el recompte a "agrupacio".
-       - Adapta l'anàlisi al sensor "{tipus_sensor}" (òptica/IR, tèrmica, bioacústica d'aus, ultrasons de ratpenats en kHz, hidròfon de cetacis, telemetria PIT-RFID, ADN ambiental eDNA o rastres/petjades). Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
-    3. ETOLOGIA, INDIVIDUS (FÍSICS, VOCALS I RFID), PARÀMETRES ACÚSTICS I SANITAT:
-       - "individu_id": Assigna un identificador únic si es pot distingir l'individu per: (a) marques físiques (cicatrius, taques, cornamenta), (b) codis de xips PIT-RFID o anelles en colònies de ratpenats (ex: "RFID-4092"), (c) signatures vocals individuals o xiulets signatura en cetacis/aus (ex: "Ind-Vocal-A", "Ind-Vocal-B" quan hi ha més d'un individu vocalitzant amb contorn diferent), o (d) codi de mostra/lectures en eDNA. Si no es pot individualitzar, posa null.
-       - "freq_khz": Si és un registre acústic o ultrasònic, indica la freqüència pic o rang dominant i el tipus de pols (ex: "45 kHz (FM-QCF)", "8-14 kHz (Xiulet signatura)", "3,2 kHz (Cant)"). Si no és àudio, posa "N/D".
+       - Si apareix un humà, marca "persona_detectada": true i "nom_comu": "Humà (Anonimitzat RGPD)".
+    3. ETOLOGIA, INDIVIDUS, PARÀMETRES ACÚSTICS, TRETS BIOLÒGICS I SANITAT:
+       - "individu_id": ID únic per marques físiques, codi PIT-RFID/anella (ex: "RFID-4092"), signatura vocal/xiulet (ex: "Ind-Vocal-A") o codi mostra eDNA. Si no es pot individualitzar, posa null.
+       - "freq_khz": Freqüència pic o rang acústic dominant (ex: "45 kHz (FM-QCF)", "8-14 kHz (Xiulet signatura)") o "N/D".
+       - "trets_biologics": Indica de forma concisa: Condició corporal / Morfologia (ex: "Condició òptima", "Prim", "Muda", "Cornamenta desenvolupada") | Interacció tròfica / Dieta (ex: "Transporta presa", "Consumint fruit/vegetació", "Sense interacció") | Genètica / Marcatge (ex: "Mostra pèl/excrement", "Collar VHF" o "Cap").
        - "accio": Camina, Corre, Menja / Caça, Beu, Explora, Marca, Vigila, Canta / Vocalitza, Ecolocalització / Feeding buzz, Pas PIT-RFID, Rastre indirecte, Detecció eDNA.
        - "agrupacio": Solitari (1 ind.), Parella (2 ind.), Femella amb cries (3 ind.), Grup / Colònia (4+ ind.).
        - "edat_sexe": Adult, Immadur / Cria, Adult + Cries, Mascle adult, Femella, Indeterminat.
        - "estat_sanitari": "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Anomalia física / Traumatisme / Coixesa", "⚠️ Patologia visible / Malformació / Alteració pelatge".
-    4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR EN QUALSEVOL ZONA + NOM D'ARXIU - SENSE INVENTAR):
-       - DATA I HORA: Llegeix la marca de temps ("YYYY-MM-DD" i "HH:MM"). Si no n'hi ha, posa null.
+    4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR + NOM D'ARXIU - SENSE INVENTAR):
+       - DATA I HORA: Llegeix "YYYY-MM-DD" i "HH:MM". Si no n'hi ha, posa null.
        - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS. Si no n'hi ha, posa null.
        - FRANJA LUMÍNICA: "☀️ Dia", "🌑 Nit (infrarojos)", "🌅 Crepuscle", "🌡️ Tèrmica" o "📡 Bioacústica / Telemetria / eDNA".
 
@@ -549,6 +552,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
             "nom_cientific": "Gènere espècie",
             "individu_id": "Ind-01 / Ind-Vocal-A / RFID-01 o null",
             "freq_khz": "45 kHz (FM-QCF) o N/D",
+            "trets_biologics": "Condició òptima | Sense interacció tròfica | Sense marcatge",
             "confianca": "Alta/Mitjana/Baixa",
             "segon_fotograma": 2.5,
             "persona_detectada": false,
@@ -560,7 +564,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
             "hora": "HH:MM o null",
             "ubicacio": "Ubicació llegida o extreta de l'arxiu, o null",
             "franja_llum": "☀️ Dia / 🌑 Nit (infrarojos) / 🌅 Crepuscle / 📡 Bioacústica",
-            "notes": "Modalitat, trets fonètics/espectrals/morfològics i observacions"
+            "notes": "Modalitat, agents externs (drons/aeronaus/maquinària) i observacions"
         }}
     ]
     """
