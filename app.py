@@ -609,27 +609,54 @@ with tab2:
         data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
         data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
 
-        col_t1, col_t2 = st.columns([1.2, 1.8])
-        with col_t1:
-            rang_dates = st.date_input(
-                "📅 Rang de dates (UTC):",
-                value=(data_min_def, data_max_def),
-                min_value=data_min_def,
-                max_value=data_max_def,
-                format="DD/MM/YYYY",
+        with st.container(border=True):
+            st.markdown("#### 🔍 Filtre Temporal i Estacional")
+            periode_rapid = st.radio(
+                "Selecció ràpida de període:",
+                options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"],
+                horizontal=True
             )
-        with col_t2:
-            epoques_sel = st.multiselect(
-                "🍂 Filtra per època / estació de l'any:",
-                options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
-                default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
-            )
-        
+
+            col_t1, col_t2, col_t3 = st.columns([1, 1, 1.6])
+            if periode_rapid == "📅 Any 2026":
+                d_ini_val = max(data_min_def, datetime(2026, 1, 1).date())
+                d_fi_val = data_max_def
+            elif periode_rapid == "🕒 Últims 30 dies":
+                d_ini_val = max(data_min_def, (pd.Timestamp(data_max_def) - pd.Timedelta(days=30)).date())
+                d_fi_val = data_max_def
+            else:
+                d_ini_val = data_min_def
+                d_fi_val = data_max_def
+
+            with col_t1:
+                data_inici = st.date_input(
+                    "Des de (Dia/Mes/Any):",
+                    value=d_ini_val,
+                    min_value=data_min_def,
+                    max_value=data_max_def,
+                    format="DD/MM/YYYY",
+                    disabled=(periode_rapid != "✏️ Dates personalitzades")
+                )
+            with col_t2:
+                data_fi = st.date_input(
+                    "Fins a (Dia/Mes/Any):",
+                    value=d_fi_val,
+                    min_value=data_min_def,
+                    max_value=data_max_def,
+                    format="DD/MM/YYYY",
+                    disabled=(periode_rapid != "✏️ Dates personalitzades")
+                )
+            with col_t3:
+                epoques_sel = st.multiselect(
+                    "🍂 Època de l'any:",
+                    options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
+                    default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
+                )
+
         df_filtrat = df_g.copy()
-        if isinstance(rang_dates, (tuple, list)) and len(rang_dates) == 2:
-            d_ini, d_fi = str(rang_dates[0]), str(rang_dates[1])
-            mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini) & (df_filtrat["data_utc"] <= d_fi))
-            df_filtrat = df_filtrat[mask_data]
+        d_ini_str, d_fi_str = str(data_inici), str(data_fi)
+        mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini_str) & (df_filtrat["data_utc"] <= d_fi_str))
+        df_filtrat = df_filtrat[mask_data]
 
         if epoques_sel and "estacio_any" in df_filtrat.columns:
             df_filtrat = df_filtrat[df_filtrat["estacio_any"].isin(epoques_sel) | (df_filtrat["estacio_any"] == "Desconeguda")]
