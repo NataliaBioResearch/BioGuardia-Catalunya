@@ -517,6 +517,20 @@ with tab1:
             st.session_state.avisos_meteo = list()
             st.session_state.soroll_descartat = 0
 
+            for idx, clip in enumerate(clips_camera):
+                ext_fitxer = os.path.splitext(clip.name)[1].lower()
+                if ext_fitxer in (".csv", ".xlsx"):
+                    df_ext = pd.read_csv(clip) if ext_fitxer == ".csv" else pd.read_excel(clip)
+                    df_enr = homogeneitzar_i_enriquir_csv_extern(df_ext, COLUMNES, mode_online=mode_online)
+                    desar_dades_globals(df_enr, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+                    st.success(f"✅ Taula `{clip.name}` ({len(df_enr)} files) homogeneïtzada i integrada!")
+                    barra.progress((idx + 1) / len(clips_camera))
+                    continue
+                elif ext_fitxer in (".wav", ".mp3", ".ogg", ".flac"):
+                    tipus_sensor = "🎙️ Bioacústica / Àudio (Detecció automàtica)"
+                else:
+                    tipus_sensor = "📷 Càmera / Sensor visual (Detecció automàtica)"
+        
         capa_satelit = pdk.Layer(
             "TileLayer",
             data="https://server.server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
