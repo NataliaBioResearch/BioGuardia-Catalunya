@@ -34,8 +34,8 @@ from core.connectors import (
     prefiltrar_cascada_edge,
     generar_espectrograma_base64,
     verificar_normativa_per_data,
-    convertir_a_camtrap_dp
-        obtenir_altitud_i_habitat,
+    convertir_a_camtrap_dp,
+    obtenir_altitud_i_habitat,
     obtenir_qualitat_aire_utc,
     avaluar_pressions_i_llindars,
     analitzar_terreny_satelit,
