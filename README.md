@@ -5,18 +5,19 @@
 ![AI Architecture](https://shields.io)
 ![Standard](https://shields.io)
 
-**BioGuardia Catalunya** és una plataforma de codi obert desenvolupada per **Natàlia Ràfols**, basada en **Intel·ligència Artificial Multimodal** i **Ciència de Dades Ambientals**, per a l'automatització del seguiment de fauna terrestre i marina, la detecció primerenca d'espècies invasores i l'anàlisi d'impacte climàtic i antròpic.
+**BioGuardia Catalunya** és una plataforma integral de codi obert desenvolupada per **Natàlia Ràfols**, basada en **Intel·ligència Artificial Multimodal** i **Ciència de Dades Ambientals**, per a l'automatització del seguiment de fauna i flora terrestre i marina, la detecció primerenca d'espècies invasores o plagues, l'avaluació de benestar animal i l'anàlisi d'impacte climàtic, atmosfèric i territorial.
 
 ---
 
-## 🎯 Objectius i Valor Diferencial
+## 🎯 Capacitats Principals i Valor Diferencial
 
 1. **Processament Multi-Sensor Integral:** Analitza vídeo i imatge òptica/IR, imatge tèrmica, bioacústica d'aus, **ultrasons de ratpenats (`freq_khz`)**, **hidròfons de cetacis**, **telemetria/PIT-RFID**, **ADN ambiental (eDNA)** i **rastres indirectes**, separant espècies simultànies i filtrant el soroll ambiental.
-2. **Arquitectura Triple (🌐 Online, ⚡ Cascada Edge → Núvol i 📴 Offline):** Permet operar amb models fundacionals multimodals al núvol (*Gemini 3.5*), en zones sense cobertura amb **MobileNetV3-Small** local, o en **mode cascada** prefiltrant fotogrames buits abans d'enviar-los al núvol.
-3. **Etologia, Seguiment Individual i Sanitat:** Extreu l'acció (*etograma*), l'estructura social, la classe d'edat, l'identificador d'individu (`individu_id` per marques físiques, codis `PIT-RFID` o **signatures vocals**), l'esforç de mostreig (**RAI / 100 dies**) i anomalies físiques o patologies visibles.
-4. **Privacitat RGPD i Control d'Estudis Confidencials:** Anonimitza persones automàticament (*OpenCV*), permet gestionar registres en mode **🔒 Privat** o **🌐 Compartit** fila per fila i arrodoneix coordenades (~1 km) per a espècies amenaçades (UICN).
-5. **Interoperabilitat Científica (UTC, GBIF, Darwin Core i Camtrap DP):** Estandarditza totes les captures a **UTC**, vincula tàxons amb **GBIF Backbone (`gbif_key`)** i exporta en **CSV, Excel, Darwin Core, Camtrap DP** i **Dossier Científic**.
----
+2. **Arquitectura Triple (🌐 Online, ⚡ Cascada Edge → Núvol i 📴 Offline):** Permet operar amb models fundacionals multimodals al núvol (*Gemini 3.5*), en zones remotes sense cobertura amb **MobileNetV3-Small** local, o en **mode cascada** prefiltrant fotogrames buits abans d'invocar l'API.
+3. **Etologia, Benestar Animal i Seguiment Individual:** Extreu l'acció (*etograma*), l'estructura social, la classe d'edat, l'identificador individual (`individu_id` per marques físiques, codis `PIT-RFID` o **signatures vocals**), l'estat sanitari, el **benestar animal**, trets morfològics/tròfics i l'esforç de mostreig (**Índex RAI / 100 dies**).
+4. **Enriquiment Ambiental, Satèl·lit i Pressions Antròpiques:** Creua cada cita en temps universal (**UTC**) amb meteorologia horària (*Open-Meteo*), altitud (*Copernicus DEM*), hàbitat/cultius (*OpenStreetMap*), **teledetecció satèl·lit del terreny (400×400 m)**, **qualitat de l'aire ($\text{PM}_{2.5}, \text{PM}_{10}, \text{NO}_2$)**, **trànsit aeri i drons (*OpenSky*)**, i calendari de vedes de caça i pesca.
+5. **Mapes de Calor de Risc i Literatura Científica Automatitzada:** Projecta **hotspots de risc territorial (Heatmap)**, dispara **alertes epidemiològiques o de plaga** (<15 dies), formula **hipòtesis ecològiques** a partir de correlacions significatives i recupera articles i tesis recents via **OpenAlex API**.
+6. **Privacitat RGPD, Control d'Estudis Confidencials i Estàndards FAIR:** Difumina persones automàticament (*OpenCV*), gestiona registres en mode **🔒 Privat** o **🌐 Compartit**, enmascara coordenades sensibles (~1 km) i exporta a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** i **Dossier Científic**.
+...
 
 ## 🏗️ Arquitectura del Sistema
 
