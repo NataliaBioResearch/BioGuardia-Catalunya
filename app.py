@@ -144,6 +144,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     agrupacio = deteccio.get("agrupacio", "Indeterminat")
     edat_sexe = deteccio.get("edat_sexe", "Indeterminat")
     estat_sanitari = deteccio.get("estat_sanitari", "✅ Sa / Normal")
+    benestar = deteccio.get("benestar_animal") or "😌 Conducta natural / Relaxat"
     individu_id = deteccio.get("individu_id") or "Sense ID"
     freq_khz = deteccio.get("freq_khz") or "N/D"
     trets_bio = deteccio.get("trets_biologics") or "Condició òptima | Sense interacció"
