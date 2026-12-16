@@ -41,6 +41,8 @@ from core.connectors import (
     analitzar_terreny_satelit,
     avaluar_agents_externs_i_aire,
     generar_sintesi_i_alertes_correlacio
+    cercar_literatura_cientifica,
+    avaluar_emergencia_sanitaria_i_risc
 )
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide")
