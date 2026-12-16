@@ -56,7 +56,6 @@ NOMS_CATALANS_NORMALITZATS = {
     "Erinaceus europaeus": "Eriçó comú",
     "Atelerix algirus": "Eriçó clar",
     "Pipistrellus pipistrellus": "Ratpenat comú",
-    "Pipistrellus pipistrellus": "Ratpenat comú",
     "Pipistrellus kuhlii": "Ratpenat de vores clares",
     "Myotis myotis": "Ratpenat de musell agut",
     "Rhinolophus ferrumequinum": "Ratpenat de ferradura gros",
