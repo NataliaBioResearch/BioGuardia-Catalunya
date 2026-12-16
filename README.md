@@ -2,11 +2,11 @@
 
 <p align="left">
   <a href="https://streamlit.app">
-    <img src="https://shields.io" + "/badge/Streamlit_App-Activa-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit App">
+    <img src="https://shields.io/badge/Streamlit_App-Activa-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit App">
   </a>
-  <img src="https://shields.io" + "/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://shields.io" + "/badge/AI-Multimodal_%2B_Edge_CNN-0D9488?style=for-the-badge" alt="AI Architecture">
-  <img src="https://shields.io" + "/badge/Standard-Darwin_Core_%7C_Camtrap_DP-16A34A?style=for-the-badge" alt="Standard">
+  <img src="https://shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://shields.io/badge/AI-Multimodal_%2B_Edge_CNN-0D9488?style=for-the-badge" alt="AI Architecture">
+  <img src="https://shields.io/badge/Standard-Darwin_Core_%7C_Camtrap_DP-16A34A?style=for-the-badge" alt="Standard">
 </p>
 
 ---
