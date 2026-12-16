@@ -40,9 +40,9 @@ from core.connectors import (
     avaluar_pressions_i_llindars,
     analitzar_terreny_satelit,
     avaluar_agents_externs_i_aire,
-    generar_sintesi_i_alertes_correlacio
+    generar_sintesi_i_alertes_correlacio,
     cercar_literatura_cientifica,
-    avaluar_emergencia_sanitaria_i_risc
+    avaluar_emergencia_sanitaria_i_risc,
 )
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide")
@@ -357,7 +357,7 @@ tab1, tab2, tab3 = st.tabs([
 with tab1:
     if lat is not None and lon is not None:
         st.subheader(f"🗺️ Mapa interactiu: {nom_estacio or 'Ubicació seleccionada'}")
-               df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
+        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
         capa_punts = pdk.Layer(
             "ScatterplotLayer",
@@ -647,7 +647,7 @@ with tab2:
             "🧑‍🔬 Validació Experta i Exportació"
         ])
 
-               with sub_tab1:
+        with sub_tab1:
             _, alertes_brot, esp_critiques = avaluar_emergencia_sanitaria_i_risc(df_filtrat)
             if alertes_brot:
                 for ab in alertes_brot:
