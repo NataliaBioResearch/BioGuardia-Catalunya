@@ -1,6 +1,6 @@
 # 🌿 BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat
 
-[![Streamlit App](https://streamlit.io)](https://streamlit.app)
+[![Streamlit App](https://streamlit.io)](https://bioguardia-catalunya-v9ftrno7olgatgq3waucnv.streamlit.app/)
 ![Python](https://shields.io)
 ![AI Architecture](https://shields.io)
 ![Standard](https://shields.io)
