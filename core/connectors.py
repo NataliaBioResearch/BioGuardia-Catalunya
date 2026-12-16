@@ -795,7 +795,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
         "lon": float(lon),
         "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
-        "color":[255, 75, 75],
+        "color":,
         "radi": 250
     }]
     if not mode_online:
@@ -804,6 +804,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
         "lat": lat,
         "lng": lon,
         "radius": radi_km,
+        "locale": "ca",
         "per_page": max_obs,
         "order_by": "observed_on"
     }
@@ -813,16 +814,23 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
             coords = item.get("geojson", dict()).get("coordinates")
             if coords and len(coords) == 2:
                 taxon = item.get("taxon") or dict()
-                nom = taxon.get("preferred_common_name") or taxon.get("name") or "Espècie no identificada"
-                cientific = taxon.get("name") or ""
+                cientific = taxon.get("name") or "Indeterminat"
+                nom_inat = taxon.get("preferred_common_name") or ""
+                nom_cat = normalitzar_nom_catala(nom_inat, cientific)
+                if nom_cat == nom_inat and nom_inat != cientific and not any(c in nom_inat.lower() for c in ("à", "è", "é", "í", "ò", "ó", "ú", "ç", "l·l", "ny")):
+                    etiqueta_text = f"🌿 {cientific}"
+                elif nom_cat != cientific:
+                    etiqueta_text = f"🌿 {nom_cat} ({cientific})"
+                else:
+                    etiqueta_text = f"🌿 {cientific}"
+
                 data_obs = item.get("observed_on") or "Data desconeguda"
-                etiqueta_text = f"🌿 {nom} ({cientific})" if cientific and nom != cientific else f"🌿 {nom}"
                 punts.append({
                     "lat": float(coords[1]),
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color":[46, 139, 87],
+                    "color":,
                     "radi": 110
                 })
     except Exception:
