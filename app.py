@@ -362,7 +362,7 @@ with tab1:
 
         capa_satelit = pdk.Layer(
             "TileLayer",
-            data="https://arcgisonline.com{z}/{y}/{x}",
+            data="https://arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             min_zoom=0,
             max_zoom=19,
             tile_size=256
