@@ -19,7 +19,7 @@ COLUMNES = [
 
 def obtenir_inaturalist_historic_i_recent(pagines=5, per_pagina=100):
     """Obté observacions verificades de Catalunya i el mar Català (tota la biodiversitat) amb data i coordenades."""
-    url = "https://inaturalist.org/v1/observations"
+    url = "https://api.inaturalist.org/v1/observations"
     files = []
     for pag in range(1, pagines + 1):
         params = {
