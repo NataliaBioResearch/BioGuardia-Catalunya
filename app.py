@@ -606,6 +606,25 @@ with tab2:
 
         df_g["context_humà"] = df_g.apply(avaluar_pressio_humana, axis=1)
 
+        dates_disp = pd.to_datetime(df_g["data_utc"], errors="coerce").dropna()
+        data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
+        data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
+
+        col_t1, col_t2 = st.columns([1.2, 1.8])
+        with col_t1:
+            rang_dates = st.date_input(
+                "📅 Rang de dates (UTC):",
+                value=(data_min_def, data_max_def),
+                min_value=data_min_def,
+                max_value=data_max_def
+            )
+        with col_t2:
+            epoques_sel = st.multiselect(
+                "🍂 Filtra per època / estació de l'any:",
+                options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
+                default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
+            )
+        
         df_filtrat = df_g.copy()
         if perfil_seleccio == "Totes (excepte domèstiques)":
             df_filtrat = df_filtrat[~df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
