@@ -539,6 +539,8 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
        - "agrupacio": Solitari (1 ind.), Parella (2 ind.), Femella amb cries (3 ind.), Grup / Colònia (4+ ind.).
        - "edat_sexe": Adult, Immadur / Cria, Adult + Cries, Mascle adult, Femella, Indeterminat.
        - "estat_sanitari": "✅ Sa / Normal", "💧 Moll", "🟤 Brut / Enfangat", "🩹 Anomalia física / Traumatisme / Coixesa", "⚠️ Patologia visible / Malformació / Alteració pelatge".
+       - "benestar_animal": "😌 Conducta natural / Relaxat | 👀 Alerta / Vigilància | 😰 Estrès / Fugida (pertorbació) | ⚠️ Desorientació / Conducta anòmala",
+
     4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR + NOM D'ARXIU - SENSE INVENTAR):
        - DATA I HORA: Llegeix "YYYY-MM-DD" i "HH:MM". Si no n'hi ha, posa null.
        - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS. Si no n'hi ha, posa null.
