@@ -29,12 +29,13 @@ Les administracions ambientals, els gestors d'espais naturals protegits i els ce
 
 ### 1.2 Origen i Característiques de les Dades
 
-El sistema integra i interrelaciona quatre fonts de dades complementàries:
+El sistema integra i interrelaciona cinc fonts de dades complementàries ancorades en espai i temps (**UTC**):
 
 * **Captures de camp multi-sensor:** Seqüències de vídeo i àudio enregistrades a la **Serralada de Marina** (41.483° N, 2.266° E), ampliades amb suport natiu per a imatge tèrmica, **detectors d'ultrasons de quiròpters (`freq_khz`)**, **hidròfons de cetacis**, **lectors de telemetria / PIT-RFID**, **ADN ambiental (eDNA)** i **rastres indirectes**.
-* **Dades meteorològiques i astronòmiques (UTC):** Registres horaris històrics i de previsió d'**Open-Meteo Archive** (temperatura, humitat relativa, precipitació, vent, pressió atmosfèrica, visibilitat i codis WMO de boira) i efemèrides astronòmiques calculades amb **PyEphem** (alçada solar i il·luminació lunar).
-* **Catàlegs de biodiversitat i actualització normativa:** Consultes dinàmiques a **GBIF Backbone** (`gbif_key`) i **iNaturalist API** per verificar l'estatus d'espècie autòctona, exòtica/invasora o amenaçada (UICN) vinculat a la data de registre, així com histogrames fenològics mensuals per detectar migradores fora de temporada.
-* **Cartografia territorial i marina:** Consultes espacials a **OpenStreetMap Overpass API** per avaluar el risc d'atropellament per proximitat a carreteres (<250 m), corredors fluvials, nuclis urbans o **línia de costa / medi marí (<1,5 km)**.
+* **Dades meteorològiques, atmosfèriques i astronòmiques (UTC):** Registres horaris d'**Open-Meteo Archive** (temperatura, humitat relativa, precipitació, vent, pressió atmosfèrica, visibilitat, codis WMO de boira, humitat del sòl i radiació solar), **Open-Meteo Air Quality** ($\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{NO}_2$ i EAQI) i efemèrides astronòmiques calculades amb **PyEphem**.
+* **Cartografia, altitud, teledetecció satèl·lit i espai aeri:** Consultes espacials a **Copernicus DEM** (altitud), **OpenStreetMap Overpass API** (hàbitat, cultius, carreteres, rius, zona costanera/marina, aeròdroms i parcs eòlics), **teledetecció satèl·lit d'alta resolució (400×400 m)** per detectar incendis, segues o obres coetànies, i **OpenSky Network** (trànsit aeri a baixa alçada).
+* **Catàlegs de biodiversitat i normativa:** Consultes dinàmiques a **GBIF Backbone** (`gbif_key`) i **iNaturalist API** per verificar l'estatus d'espècie autòctona, exòtica/invasora o amenaçada (UICN) vinculat a la data de registre, així com el calendari de vedes de caça i pesca i fenologia migratòria.
+* **Literatura científica oberta:** Connexió amb **OpenAlex API** per recuperar articles científics i tesis doctorals recents associats a brots sanitaris, plagues o espècies d'interès.
 
 ### 1.3 Preprocessament, Privacitat i Biaixos
 
@@ -51,7 +52,7 @@ El sistema integra i interrelaciona quatre fonts de dades complementàries:
 
 Per donar resposta tant a estacions connectades com a zones remotes sense cobertura o campanyes amb gran volum d'arxius, el sistema implementa tres modes seleccionables:
 
-1. **Model Principal — Transformer Multimodal (`gemini-3.5-flash-lite` amb *fallback* a `gemini-3.5-flash`):** Processa de manera unificada vídeo, espectre d'àudio/ultrasons i text incrustat (*OCR zero-shot*), retornant un **JSON estricte**. Extreu simultàniament espècies visuals i acústiques, freqüència pic (`freq_khz`), signatures vocals o codis `PIT-RFID` (`individu_id`), etograma, agrupació, edat i estat sanitari generalitzat.
+1. **Model Principal — Transformer Multimodal (`gemini-3.5-flash-lite` amb *fallback* a `gemini-3.5-flash`):** Processa de manera unificada vídeo, espectre d'àudio/ultrasons, text incrustat (*OCR zero-shot*) i imatge satèl·lit del terreny, retornant un **JSON estricte**. Extreu simultàniament espècies visuals i acústiques, freqüència pic (`freq_khz`), signatures vocals o codis `PIT-RFID` (`individu_id`), etograma, trets morfològics/tròfics, **estat sanitari** i **benestar animal**, així com agents externs pertorbadors (drons, aeronaus, maquinària o detonacions).
 2. **Mode Offline / Edge i Baseline — CNN Convolucional (`MobileNetV3-Small`, Howard et al., 2019):** Executa localment en PyTorch una xarxa neuronal lleugera sobre el fotograma central, combinada amb anàlisi HSV (dia/crepuscle/nit IR) sense connexió a internet.
 3. **Mode Híbrid en Cascada (`Edge → Núvol`):** Utilitza `MobileNetV3-Small` com a prefiltre local ultraràpid (~0,15 s) per descartar fotogrames estàtics sense activitat abans d'invocar el model multimodal, reduint la latència i el consum de recursos.
 
@@ -72,11 +73,11 @@ Per avaluar objectivament el rendiment sobre un conjunt de validació anotat man
 
 ### 3.1 Plataforma Interactiva i Valor Aplicat per al Bioseguiment
 
-L'aplicació s'ha desenvolupat de forma modular (`app.py` i `core/connectors.py`) i s'ha desplegat a **Streamlit Cloud**. El sistema transforma les captures en coneixement ecològic mitjançant:
+L'aplicació s'ha desenvolupat de forma modular (`app.py` i `core/connectors.py`), s'ha desplegat a **Streamlit Cloud** i incorpora una interfície optimitzada amb **sub-pestanyes analítiques**, **4 perfils de columnes visibles** i **validació massiva**:
 
+* **Mapes de calor de risc i alertes epidemiològiques:** Superposa una capa de calor (*Heatmap*) sobre el mapa satèl·lit per localitzar focus crítics (invasores, patologies, baix benestar i pressió viària/ambiental), dispara **alertes epidemiològiques o de plaga** (<15 dies) vinculades a **OpenAlex**, calcula correlacions multivariants ($r$) i formula hipòtesis ecològiques.
 * **Gestió de privacitat i protecció de dades sensibles:** Permet treballar amb estudis en mode **🔒 Privat** o **🌐 Compartit** fila per fila, anonimitza persones mitjançant visió per computador (*OpenCV* RGPD) i aplica **enmascarament espacial (~1 km)** en exportar cites d'espècies amenaçades (UICN) o confidencials.
-* **Indicadors ecològics i seguiment individual:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, **Índex d'Abundància Relativa (RAI per 100 dies actius)**, **taxa de reproducció (% cries)**, historial de recaptures per **`individu_id`** (marques físiques, PIT-RFID o signatures vocals) i pressió antròpica.
-* **Interoperabilitat i alertes:** Panells desplegables per a invasores, migradores fora de temporada i anomalies físiques o patologies visibles, amb exportació directa a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** (Bubnicki et al., 2024) i **Dossier Científic**.
+* **Indicadors ecològics i estàndards FAIR:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, **Índex d'Abundància Relativa (RAI per 100 dies actius)**, **taxa de reproducció (% cries)**, historial de recaptures per **`individu_id`** i exportació directa a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** (Bubnicki et al., 2024) i **Dossier Científic**.
 
 ### 3.2 Resultats Experimentals: Baselines vs. Transformer Multimodal
 
