@@ -4,7 +4,7 @@
 **Autora:** Natàlia Ràfols  
 **Data:** Desembre 2026  
 **Repositori GitHub:** `https://github.com/NataliaBioResearch/BioGuardia-Catalunya`  
-**Aplicació Desplegada:** `[https://streamlit.app](https://bioguardia-catalunya-v9ftrno7olgatgq3waucnv.streamlit.app/)`  
+**Aplicació Desplegada:** [BioGuardia Catalunya (Streamlit Cloud)](https://bioguardia-catalunya-v9ftrno7olgatgq3waucnv.streamlit.app/)  
 
 ---
 
