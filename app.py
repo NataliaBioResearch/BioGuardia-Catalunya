@@ -35,6 +35,12 @@ from core.connectors import (
     generar_espectrograma_base64,
     verificar_normativa_per_data,
     convertir_a_camtrap_dp
+        obtenir_altitud_i_habitat,
+    obtenir_qualitat_aire_utc,
+    avaluar_pressions_i_llindars,
+    analitzar_terreny_satelit,
+    avaluar_agents_externs_i_aire,
+    generar_sintesi_i_alertes_correlacio
 )
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide")
