@@ -431,67 +431,79 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     return fila
 
 with st.sidebar:
-    st.markdown("### ⚙️ Configuració de Camp")
+    st.markdown("### 🧭 Panell de Control")
+    st.caption("No cal tocar res si fas un ús habitual; ja està llest per començar.")
 
-    with st.expander("🤖 1. Motor IA i Privacitat", expanded=True):
+    with st.expander("1. Com vols analitzar?", expanded=True):
         mode_execucio = st.radio(
-            "Connectivitat:",
+            "Tria la manera de treballar:",
             options=[
-                "🌐 Online (Multimodal + APIs)",
-                "⚡ Cascada (Edge → Núvol)",
-                "📴 Offline (CNN Local)"
+                "🌐 Anàlisi completa (Recomanat)",
+                "⚡ Estalvi de temps (Nomésclips amb moviment)",
+                "📴 Mode sense internet (Bàsic)"
             ],
-            index=0,
-            help="Cascada filtra fotogrames buits localment abans de pujar-los al núvol."
+            index=0
         )
         mode_online = not mode_execucio.startswith("📴")
         mode_cascada = mode_execucio.startswith("⚡")
 
+        if mode_execucio.startswith("🌐"):
+            st.info("💡 **Què farà:** Identificarà espècies i cercarà automàticament el clima, mapa i normativa.")
+        elif mode_execucio.startswith("⚡"):
+            st.info("💡 **Què farà:** Descartarà ràpidament els vídeos buits (vent/fulles) i només analitzarà on hi hagi animals.")
+        else:
+            st.info("💡 **Què farà:** Treballarà només amb el teu ordinador, sense gastar dades ni connectar-se a internet.")
+
         visibilitat_defecte = st.radio(
-            "Privacitat de l'estudi:",
-            options=["🌐 Compartit (Xarxa Comuna)", "🔒 Privat (Confidencial)"],
-            index=0,
-            help="Els registres privats només són visibles a la teva sessió."
-        )
-
-    with st.expander("📡 2. Tipus de Sensor", expanded=True):
-        tipus_sensor = st.selectbox(
-            "Font de captura:",
+            "Vols compartir les teves cites?",
             options=[
-                "📷 Càmera Òptica / Infrarojos",
-                "🌡️ Càmera Tèrmica (IR llunyà)",
-                "🎙️ Ecosó / Bioacústica (Aus/Amfibis)",
-                "🦇 Ultrasons / Ratpenats (kHz)",
-                "🐋 Hidròfon / Cetacis (Marí)",
-                "📡 Telemetria (VHF-GPS / PIT-RFID)",
-                "🧬 ADN Ambiental (eDNA)",
-                "🐾 Rastres / Transecte"
+                "🌐 Sí, a la xarxa oberta",
+                "🔒 No, guardar-ho només per a mi"
             ],
-            label_visibility="collapsed"
+            index=0
+        )
+        if visibilitat_defecte.startswith("🌐"):
+            st.caption("✔️ Es sumarà al mapa i gràfiques generals de Catalunya.")
+        else:
+            st.caption("✔️ Quedarà ocult a la resta d'usuaris (ideal per a espècies sensibles).")
+
+    with st.expander("2. Amb què has gravat?", expanded=True):
+        tipus_sensor = st.selectbox(
+            "Selecciona el tipus d'arxiu o aparell:",
+            options=[
+                "📷 Càmera de fotos, vídeo o visió nocturna",
+                "🌡️ Càmera tèrmica (calor)",
+                "🎙️ Gravadora de so (aus, granotes...)",
+                "🦇 Detector d'ultrasons (ratpenats)",
+                "🐋 Hidròfon marí (dofins, balenes)",
+                "📡 Collar GPS o xip d'identificació",
+                "🧬 Mostra d'ADN (aigua o terra)",
+                "🐾 Foto de petjades, plomes o rastres"
+            ]
         )
 
-    with st.expander("📍 3. Ubicació i Radi (Opcional)", expanded=False):
-        st.caption("S'omple sol des del GPS/OCR de l'arxiu, o pots fixar-ho aquí:")
+    with st.expander("3. On s'ha fet la captura?", expanded=False):
+        st.caption("Si l'arxiu ja porta GPS, el llegirà sol. Si no, el pots posar aquí:")
         ubicacio_gps = streamlit_geolocation()
         if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
             st.session_state.lat_auto = float(ubicacio_gps["latitude"])
             st.session_state.lon_auto = float(ubicacio_gps["longitude"])
             st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
-            st.success(f"GPS: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
+            st.success(f"Ubicació trobada: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
 
-        nom_estacio = st.text_input("Nom d'estació:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
+        nom_estacio = st.text_input("Nom del lloc:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
         c_lat, c_lon = st.columns(2)
         lat = c_lat.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="Auto")
         lon = c_lon.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="Auto")
-        radi_mapa = st.slider("Radi mapa (km)", min_value=1, max_value=25, value=5)
+        radi_mapa = st.slider("Àrea del mapa (km)", min_value=1, max_value=25, value=5)
 
     st.divider()
     if mode_online:
-        if st.button("🔄 Sincronitzar cites Catalunya ara", use_container_width=True, help="Descarrega les darreres observacions públiques d'iNaturalist i GBIF a Catalunya"):
-            with st.spinner("Sincronitzant cites recents de Catalunya (GBIF + iNaturalist)..."):
+        if st.button("🔄 Portar noves cites de Catalunya", use_container_width=True, help="Afegeix les darreres observacions públiques d'iNaturalist i GBIF"):
+            with st.spinner("Actualitzant cites recents de Catalunya..."):
                 try:
-                    from scripts.sincronitzar_catalunya import obtenir_inaturalist_historic_i_recent, obtenir_gbif_historic_catalunya
-                    nous_reg = obtenir_inaturalist_historic_i_recent(pagines=1, per_pagina=25) + obtenir_gbif_historic_catalunya(anys=(2026,), limit_per_any=25)
+                    from scripts.sincronitzar_catalunya import obtenir_inaturalist_historic_i_recent, obtenir_gbif_historic_catalunya, normalitzar_noms_existents_cat, completar_dades_ambientals_pendents
+                    nous_reg = obtenir_inaturalist_historic_i_recent(pagines=1, per_pagina=25) + obtenir_gbif_historic_catalunya(anys=(datetime.now().year,), limit_per_any=25)
                     if nous_reg:
                         df_actual = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
                         df_combinat = pd.concat([df_actual, pd.DataFrame(nous_reg)], ignore_index=True)
@@ -499,18 +511,21 @@ with st.sidebar:
                             if c not in df_combinat.columns:
                                 df_combinat[c] = "N/D"
                         df_combinat = df_combinat[COLUMNES].drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="first")
+                        df_combinat = normalitzar_noms_existents_cat(df_combinat)
+                        df_combinat = completar_dades_ambientals_pendents(df_combinat, max_consultes=40)
                         desar_dades_globals(df_combinat, RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
                         carregar_dades_globals.clear()
-                        st.success(f"✅ Sincronitzat! Total: {len(df_combinat)} registres.")
+                        st.success(f"✅ Base actualitzada ({len(df_combinat)} registres).")
                         st.rerun()
                 except Exception as e:
-                    st.error(f"Error en sincronitzar: {e}")
+                    st.error(f"Error en actualitzar: {e}")
+
     if not mode_online:
-        st.caption("📴 Emmagatzematge: **Local (Offline)**")
+        st.caption("📴 Treballant en mode local")
     elif connectar_google_sheets(mode_online=True) is not None:
-        st.caption("☁️ Emmagatzematge: **Google Sheets**")
+        st.caption("☁️ Connectat al núvol (Google Sheets)")
     else:
-        st.caption("💾 Emmagatzematge: **CSV Xarxa Catalunya**")
+        st.caption("💾 Dades desades a la xarxa local")
 
 tab1, tab2, tab3 = st.tabs([
     "🤖 1. Càmera / Sensors IA i Mapa",
