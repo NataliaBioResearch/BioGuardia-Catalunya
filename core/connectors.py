@@ -518,7 +518,7 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
 
     client = genai.Client(api_key=api_key, vertexai=False)
 
-        prompt = f"""
+    prompt = f"""
     Ets un biòleg expert en fauna, flora, fongs, etologia, bioacústica (aus, ratpenats en kHz, cetacis), imatge tèrmica, telemetria/RFID i ADN ambiental (eDNA).
     Nom de l'arxiu original: "{nom_arxiu}" | Modalitat de sensor: "{tipus_sensor}"
 
