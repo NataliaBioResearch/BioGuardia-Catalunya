@@ -351,6 +351,7 @@ if __name__ == "__main__":
             df_total[col] = "N/D"
 
     df_total = df_total[COLUMNES].drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="first")
+    df_total = normalitzar_noms_existents_cat(df_total)
     df_total = completar_dades_ambientals_pendents(df_total, max_consultes=150)
 
     if len(df_total) > MAX_REGISTRES_TOTAL:
@@ -358,4 +359,3 @@ if __name__ == "__main__":
 
     df_total.to_csv(RUTA_CSV, index=False)
     print(f"Sincronització i enriquiment ambiental completats: {len(df_total)} registres totals.")
-
