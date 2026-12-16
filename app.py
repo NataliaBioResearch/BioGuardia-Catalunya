@@ -167,6 +167,57 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+with st.expander("🧭 Com funciona BioGuardia Catalunya? (Guia ràpida d'entrada i anàlisi de dades)", expanded=True):
+    st.markdown("""
+    <style>
+        .flow-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-top: 6px;
+            margin-bottom: 8px;
+        }
+        .flow-card {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-top: 4px solid #0d9488;
+            border-radius: 10px;
+            padding: 12px 15px;
+        }
+        .flow-card h4 {
+            color: #064e3b !important;
+            margin: 0 0 6px 0;
+            font-size: 0.98rem;
+        }
+        .flow-card p {
+            color: #334155;
+            margin: 0;
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        @media (max-width: 768px) {
+            .flow-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+    <div class="flow-grid">
+        <div class="flow-card">
+            <h4>⚙️ 1. Configura (Barra Esquerra)</h4>
+            <p>Tria el <b>motor IA</b> (Online, Cascada o Offline), el <b>tipus de sensor</b> (càmera, àudio, ultrasons, cetacis, eDNA) i la <b>privacitat</b> (Compartit o Privat).</p>
+        </div>
+        <div class="flow-card">
+            <h4>📥 2. Entra Dades (Pestanyes 1 i 2)</h4>
+            <p>Arrossega <b>vídeos, fotos o àudios</b> a la <i>Pestanya 1</i>, o importa taules externes (CSV/Excel) i sincronitza cites de Catalunya a la <i>Pestanya 2</i>.</p>
+        </div>
+        <div class="flow-card">
+            <h4>📊 3. Analitza i Exporta (Pestanya 2)</h4>
+            <p>Consulta el <b>mapa de calor de risc</b>, alertes sanitàries (<b>OpenAlex</b>), índexs <b>RAI i Shannon</b>, valida registres i exporta a <b>Darwin Core / Camtrap DP</b>.</p>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+os.makedirs("data/registre_global", exist_ok=True)
+RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
+
 os.makedirs("data/registre_global", exist_ok=True)
 RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 
