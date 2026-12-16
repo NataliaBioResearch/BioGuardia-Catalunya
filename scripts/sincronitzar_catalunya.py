@@ -94,7 +94,7 @@ def obtenir_inaturalist_historic_i_recent(pagines=5, per_pagina=100):
 
 def obtenir_gbif_historic_catalunya(anys=(2005, 2010, 2015, 2020, 2024, 2025, 2026), limit_per_any=120):
     """Obté cites històriques i actuals de Catalunya (BDBC, ICO, ICM-CSIC) via GBIF API."""
-    url = "https://gbif.org/v1/occurrence/search"
+    url = "https://api.gbif.org/v1/occurrence/search"
     files = []
     for any_q in anys:
         params = {
