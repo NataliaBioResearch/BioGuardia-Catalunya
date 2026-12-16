@@ -76,11 +76,12 @@ RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 
 COLUMNES = [
     "fotograma", "validacio", "visibilitat", "qualitat_prova", "estacio", "lat", "lon",
-    "entorn_osm", "data_utc", "hora_utc", "especie", "nom_cientific", "gbif_key",
-    "grup_taxonomic", "estat_uicn", "individu_id", "freq_khz", "accio", "agrupacio", "edat_sexe",
-    "estat_sanitari", "estat_ecologic", "fenologia", "sensor", "confianca_ia",
-    "franja_llum", "temp_c", "humitat_%", "pluja_mm", "vent_kmh", "pressio_hpa",
-    "fenomen_meteo", "lluna_%", "notes"
+    "altitud_m", "entorn_osm", "estat_terreny_sat", "data_utc", "hora_utc", "especie",
+    "nom_cientific", "gbif_key", "grup_taxonomic", "estat_uicn", "individu_id", "freq_khz",
+    "trets_biologics", "accio", "agrupacio", "edat_sexe", "estat_sanitari", "estat_ecologic",
+    "fenologia", "sensor", "confianca_ia", "franja_llum", "temp_c", "humitat_%", "pluja_mm",
+    "vent_kmh", "pressio_hpa", "fenomen_meteo", "lluna_%", "qualitat_aire", "sol_radiacio",
+    "agents_externs", "pressions_regulacio", "llindar_ambiental", "notes"
 ]
 
 CONFIG_TAULA = {
