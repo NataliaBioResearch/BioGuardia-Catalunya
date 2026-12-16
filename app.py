@@ -626,6 +626,14 @@ with tab2:
             )
         
         df_filtrat = df_g.copy()
+        if isinstance(rang_dates, (tuple, list)) and len(rang_dates) == 2:
+            d_ini, d_fi = str(rang_dates[0]), str(rang_dates[1])
+            mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini) & (df_filtrat["data_utc"] <= d_fi))
+            df_filtrat = df_filtrat[mask_data]
+
+        if epoques_sel and "estacio_any" in df_filtrat.columns:
+            df_filtrat = df_filtrat[df_filtrat["estacio_any"].isin(epoques_sel) | (df_filtrat["estacio_any"] == "Desconeguda")]
+
         if perfil_seleccio == "Totes (excepte domèstiques)":
             df_filtrat = df_filtrat[~df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
         elif perfil_seleccio == "🛡️ Protegides / Amenaçades (UICN)":
