@@ -360,6 +360,14 @@ with tab1:
         st.subheader(f"🗺️ Mapa interactiu: {nom_estacio or 'Ubicació seleccionada'}")
         df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
+        capa_satelit = pdk.Layer(
+            "TileLayer",
+            data="https://arcgisonline.com{z}/{y}/{x}",
+            min_zoom=0,
+            max_zoom=19,
+            tile_size=256
+        )
+
         capa_punts = pdk.Layer(
             "ScatterplotLayer",
             data=df_mapa,
@@ -373,7 +381,7 @@ with tab1:
 
         df_g_mapa = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
         df_risc, _, _ = avaluar_emergencia_sanitaria_i_risc(df_g_mapa)
-        capes_mapa = [capa_punts]
+        capes_mapa = [capa_satelit, capa_punts]
         if not df_risc.empty:
             capa_calor = pdk.Layer(
                 "HeatmapLayer",
@@ -389,6 +397,7 @@ with tab1:
         st.pydeck_chart(
             pdk.Deck(
                 layers=capes_mapa,
+                map_style=None,
                 initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
                 tooltip={"text": "{etiqueta}\n{data_obs}"}
             ),
