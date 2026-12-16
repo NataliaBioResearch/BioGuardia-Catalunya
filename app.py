@@ -43,18 +43,16 @@ from core.connectors import (
     generar_sintesi_i_alertes_correlacio,
     cercar_literatura_cientifica,
     avaluar_emergencia_sanitaria_i_risc,
+    homogeneitzar_i_enriquir_csv_extern
 )
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide")
 
 st.markdown("""
 <style>
-    /* Fons general lleugerament càlid per donar relleu a les targetes blanques */
     .stApp {
         background-color: #f8fafc;
     }
-
-    /* Capçalera principal */
     .hero-box {
         background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
         padding: 1.5rem 1.9rem;
@@ -66,7 +64,6 @@ st.markdown("""
     .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
     .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
 
-    /* Barra lateral més neta i amb contrast suau */
     section[data-testid="stSidebar"] {
         background-color: #f1f5f9;
         border-right: 1px solid #e2e8f0;
@@ -78,7 +75,6 @@ st.markdown("""
         box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
 
-    /* Pestanyes principals i sub-pestanyes tipus píndola */
     button[data-baseweb="tab"] {
         background-color: #ffffff;
         border-radius: 8px 8px 0 0;
@@ -98,7 +94,6 @@ st.markdown("""
         border-bottom: 3px solid #0d9488 !important;
     }
 
-    /* Targetes de mètriques (RAI, Shannon, Captures) */
     div[data-testid="stMetric"] {
         background-color: #ffffff;
         border: 1px solid #e2e8f0;
@@ -117,7 +112,6 @@ st.markdown("""
         font-weight: 700;
     }
 
-    /* Contenidors amb vora (Filtres i Targetes de Detecció) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #ffffff;
         border-radius: 12px;
@@ -125,7 +119,6 @@ st.markdown("""
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
-    /* Zona de pujada d'arxius (Dropzone) */
     section[data-testid="stFileUploaderDropzone"] {
         background-color: #f0fdfa;
         border: 2px dashed #0d9488;
@@ -136,7 +129,6 @@ st.markdown("""
         background-color: #ccfbf1;
     }
 
-    /* Desplegables d'alertes i seccions */
     div[data-testid="stExpander"] {
         border-radius: 10px;
         border: 1px solid #e2e8f0;
@@ -144,13 +136,11 @@ st.markdown("""
         box-shadow: 0 1px 4px rgba(0,0,0,0.03);
     }
 
-    /* Alertes i avisos */
     div[data-testid="stAlert"] {
         border-radius: 10px;
         border-left-width: 5px;
     }
 
-    /* Botons d'acció i descàrrega */
     div.stButton > button, div.stDownloadButton > button {
         border-radius: 8px;
         font-weight: 600;
@@ -203,9 +193,6 @@ with st.expander("🧭 Com funciona BioGuardia Catalunya? (Guia ràpida)", expan
         </div>
     </div>
     """, unsafe_allow_html=True)
-
-os.makedirs("data/registre_global", exist_ok=True)
-RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 
 os.makedirs("data/registre_global", exist_ok=True)
 RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
@@ -331,7 +318,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
 
     grup_tax, estat_uicn = obtenir_info_taxon_uicn(nom_cien, mode_online=mode_online)
 
-    es_audio = any(k in sensor_etiqueta for k in ("Ecosó", "Ultrasons", "Hidròfon", "Radiofreqüència")) or ("acústica" in notes.lower() and "visual" not in notes.lower())
+    es_audio = any(k in sensor_etiqueta for k in ("Ecosó", "Ultrasons", "Hidròfon", "Radiofreqüència", "Bioacústica")) or ("acústica" in notes.lower() and "visual" not in notes.lower())
     qualitat = avaluar_qualitat_prova(
         conf,
         te_data=(data_utc != "Sense data"),
@@ -492,7 +479,8 @@ tab1, tab2, tab3 = st.tabs([
 with tab1:
     clips_camera = st.file_uploader(
         "Arrossega aquí vídeos, fotos, àudios, registres de radiofreqüència o taules (CSV / Excel):",
-        accept_multiple_files=True
+        accept_multiple_files=True,
+        key="uploader_principal"
     )
 
     with st.expander("📍 Indicar ubicació manualment (només si els arxius no porten GPS ni nom de lloc)", expanded=False):
@@ -511,7 +499,7 @@ with tab1:
 
     if clips_camera:
         st.info(f"📁 **{len(clips_camera)} arxiu(s)** preparats per processar en mode **{mode_execucio}**.")
-        if st.button("🚀 Processar i integrar dades", type="primary"):
+        if st.button("🚀 Processar i integrar dades", type="primary", key="btn_processar_tot"):
             barra = st.progress(0)
             resultats_lot = list()
             st.session_state.avisos_meteo = list()
@@ -520,82 +508,18 @@ with tab1:
             for idx, clip in enumerate(clips_camera):
                 ext_fitxer = os.path.splitext(clip.name)[1].lower()
                 if ext_fitxer in (".csv", ".xlsx"):
-                    df_ext = pd.read_csv(clip) if ext_fitxer == ".csv" else pd.read_excel(clip)
-                    df_enr = homogeneitzar_i_enriquir_csv_extern(df_ext, COLUMNES, mode_online=mode_online)
-                    desar_dades_globals(df_enr, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-                    st.success(f"✅ Taula `{clip.name}` ({len(df_enr)} files) homogeneïtzada i integrada!")
+                    with st.spinner(f"Homogeneïtzant i enriquint taula `{clip.name}`..."):
+                        df_ext = pd.read_csv(clip) if ext_fitxer == ".csv" else pd.read_excel(clip)
+                        df_enr = homogeneitzar_i_enriquir_csv_extern(df_ext, COLUMNES, mode_online=mode_online)
+                        desar_dades_globals(df_enr, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+                        st.success(f"✅ Taula `{clip.name}` ({len(df_enr)} files) integrada!")
                     barra.progress((idx + 1) / len(clips_camera))
                     continue
                 elif ext_fitxer in (".wav", ".mp3", ".ogg", ".flac"):
                     tipus_sensor = "🎙️ Bioacústica / Àudio (Detecció automàtica)"
                 else:
                     tipus_sensor = "📷 Càmera / Sensor visual (Detecció automàtica)"
-        
-        capa_satelit = pdk.Layer(
-            "TileLayer",
-            data="https://server.server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-            min_zoom=0,
-            max_zoom=19,
-            tile_size=256
-        )
 
-        capa_punts = pdk.Layer(
-            "ScatterplotLayer",
-            data=df_mapa,
-            get_position=["lon", "lat"],
-            get_fill_color="color",
-            get_radius="radi",
-            radius_min_pixels=6,
-            radius_max_pixels=22,
-            pickable=True
-        )
-
-        df_g_mapa = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-        df_risc, _, _ = avaluar_emergencia_sanitaria_i_risc(df_g_mapa)
-        capes_mapa = [capa_satelit, capa_punts]
-        if not df_risc.empty:
-            capa_calor = pdk.Layer(
-                "HeatmapLayer",
-                data=df_risc,
-                get_position=["lon", "lat"],
-                get_weight="pes_risc",
-                radiusPixels=45,
-                intensity=1.2,
-                threshold=0.15
-            )
-            capes_mapa.append(capa_calor)
-
-        st.pydeck_chart(
-            pdk.Deck(
-                layers=capes_mapa,
-                map_style=None,
-                initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
-                tooltip={"text": "{etiqueta}\n{data_obs}"}
-            ),
-            use_container_width=True
-        )
-        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
-    else:
-        st.info("📍 Geolocalització en blanc. El sistema llegirà la ubicació directament del vídeo o nom de l'arxiu (o pots activar el GPS al menú esquerre).")
-
-    st.divider()
-    st.subheader("📹🎙️ Processador Multi-Sensor (Anti-Soroll + UTC + Etologia)")
-    st.write("Arrossega clips de càmera, tèrmica, àudio o registres de radiofreqüència. El sistema descarta el soroll ambiental, separa espècies simultànies, anonimitza persones (RGPD) i estandarditza a UTC.")
-
-    clips_camera = st.file_uploader(
-        "Selecciona un o diversos fitxers per processar",
-        accept_multiple_files=True
-    )
-
-    if clips_camera:
-        st.info(f"📁 S'han carregat **{len(clips_camera)} fitxers** per analitzar amb **{tipus_sensor}** ({mode_execucio}).")
-        if st.button("🚀 Analitzar tots els fitxers", type="primary"):
-            barra = st.progress(0)
-            resultats_lot = list()
-            st.session_state.avisos_meteo = list()
-            st.session_state.soroll_descartat = 0
-
-            for idx, clip in enumerate(clips_camera):
                 with st.spinner(f"Analitzant {idx + 1}/{len(clips_camera)}: `{clip.name}`..."):
                     try:
                         data_fitxer, hora_fitxer = extreure_data_hora_clip(clip.name)
@@ -605,6 +529,7 @@ with tab1:
                             passa_filtre, motiu_edge = prefiltrar_cascada_edge(clip.getvalue(), clip.type)
                             if not passa_filtre:
                                 st.session_state.soroll_descartat += 1
+                                barra.progress((idx + 1) / len(clips_camera))
                                 continue
 
                         llista_deteccions = identificar_especie_ia(
@@ -626,7 +551,6 @@ with tab1:
 
                             if not netejar_valor(det.get("data")) and data_fitxer:
                                 det["data"] = data_fitxer
-                                
                             if not netejar_valor(det.get("hora")) and hora_fitxer:
                                 det["hora"] = hora_fitxer
 
@@ -673,7 +597,6 @@ with tab1:
         if st.session_state.soroll_descartat > 0:
             st.caption(f"🔇 Filtre anti-soroll: s'han omès **{st.session_state.soroll_descartat}** fragments buits de vent/pluja.")
 
-        # Alertes clicables / desplegables per inspeccionar directament els registres afectats
         invasores = df_res[df_res["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
         sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit|Anomalia|Patologia|Traumatisme|Malformació", na=False)]
         dubtes = df_res[df_res["confianca_ia"].isin(["Baixa", "Mitjana"]) | (df_res["especie"] == "Indeterminat")]
@@ -696,6 +619,56 @@ with tab1:
 
         st.dataframe(df_res, column_config=CONFIG_TAULA, use_container_width=True)
 
+    if lat is not None and lon is not None:
+        st.divider()
+        st.subheader(f"🗺️ Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
+        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
+
+        capa_satelit = pdk.Layer(
+            "TileLayer",
+            data="https://" + "https://arcgisonline.com{z}/{y}/{x}",
+            min_zoom=0,
+            max_zoom=19,
+            tile_size=256
+        )
+
+        capa_punts = pdk.Layer(
+            "ScatterplotLayer",
+            data=df_mapa,
+            get_position=["lon", "lat"],
+            get_fill_color="color",
+            get_radius="radi",
+            radius_min_pixels=6,
+            radius_max_pixels=22,
+            pickable=True
+        )
+
+        df_g_mapa = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+        df_risc, _, _ = avaluar_emergencia_sanitaria_i_risc(df_g_mapa)
+        capes_mapa = [capa_satelit, capa_punts]
+        if not df_risc.empty:
+            capa_calor = pdk.Layer(
+                "HeatmapLayer",
+                data=df_risc,
+                get_position=["lon", "lat"],
+                get_weight="pes_risc",
+                radiusPixels=45,
+                intensity=1.2,
+                threshold=0.15
+            )
+            capes_mapa.append(capa_calor)
+
+        st.pydeck_chart(
+            pdk.Deck(
+                layers=capes_mapa,
+                map_style=None,
+                initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
+                tooltip={"text": "{etiqueta}\n{data_obs}"}
+            ),
+            use_container_width=True
+        )
+        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
+
 with tab2:
     st.subheader("📊 Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
@@ -715,20 +688,8 @@ with tab2:
                 else:
                     st.dataframe(df_g.drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
 
-    with st.expander("🤝 Xarxa Col·laborativa (Importar i enriquir CSV / Excel extern)", expanded=False):
-            arxiu_extern = st.file_uploader("Puja un CSV o Excel descarregat (GBIF, iNaturalist, eBird, campanyes pròpies):", type=["csv", "xlsx"])
-            if arxiu_extern is not None:
-                df_pujat = pd.read_csv(arxiu_extern) if arxiu_extern.name.endswith(".csv") else pd.read_excel(arxiu_extern)
-                st.write(f"S'han detectat **{len(df_pujat)} files** amb columnes: `{', '.join(df_pujat.columns[:8])}...`")
-                if st.button("✨ Homogeneïtzar i enriquir amb clima, aire, altitud i taxonomia"):
-                    with st.spinner("Enriquint registres externs en UTC..."):
-                        df_pujat_enriquit = homogeneitzar_i_enriquir_csv_extern(df_pujat, COLUMNES, mode_online=mode_online)
-                        desar_dades_globals(df_pujat_enriquit, RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-                        st.success(f"✅ {len(df_pujat_enriquit)} registres externs homogeneïtzats, enriquits i integrats!")
-                        st.rerun()
-
     if df_g.empty:
-        st.info("Encara no hi ha registres. Puja clips a la Pestanya 1 o importa un fitxer col·laboratiu per començar.")
+        st.info("Encara no hi ha registres. Puja clips o taules a la Pestanya 1 per començar.")
     else:
         df_g = analitzar_coetanietat(df_g)
 
@@ -752,7 +713,7 @@ with tab2:
         )
         filtre_estacio = col_f2.selectbox("📍 Estació", ["Totes"] + sorted(df_g["estacio"].dropna().unique().tolist()))
         filtre_especie = col_f3.selectbox("🐾 Espècie concreta", ["Totes"] + sorted(df_g["especie"].dropna().unique().tolist()))
-        dates_events_txt = col_f4.text_input("📅 Esdeveniments humans (YYYY-MM-DD)", placeholder="2021-04-30")
+        dates_events_txt = col_f4.text_input("📅 Esdeveniments humans (YYYY-MM-DD)", placeholder="2026-04-30")
 
         llista_events = [d.strip() for d in dates_events_txt.split(",") if d.strip()]
         dies_amb_humans = set(
@@ -846,7 +807,6 @@ with tab2:
         total_reg = len(df_filtrat)
         n_solitari = df_filtrat["agrupacio"].astype(str).str.contains("Solitari", case=False, na=False).sum()
         pct_solitari = round((n_solitari / total_reg * 100), 1) if total_reg > 0 else 0.0
-        pct_grup = round(100.0 - pct_solitari, 1) if total_reg > 0 else 0.0
 
         n_cries = df_filtrat["edat_sexe"].astype(str).str.contains("Cria|Immadur", case=False, na=False).sum()
         taxa_naixements = round((n_cries / total_reg * 100), 1) if total_reg > 0 else 0.0
@@ -864,7 +824,7 @@ with tab2:
         dates_valides = pd.to_datetime(df_filtrat["data_utc"], errors="coerce").dropna()
         dies_actius = max(1, (dates_valides.max() - dates_valides.min()).days + 1) if not dates_valides.empty else 1
         rai_100 = round((total_reg / dies_actius) * 100, 1) if total_reg > 0 else 0.0
-        
+
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
         m2.metric("Índex RAI (per 100 dies)", f"{rai_100} ({dies_actius}d actius)")
@@ -892,6 +852,16 @@ with tab2:
                                     st.markdown(f"* [{a['titol']}]({a['enllac']}) ({a['any']} · *{a['tipus']}*)")
                             else:
                                 st.caption("Sense resultats recents a OpenAlex per a aquesta cerca.")
+
+            sintesi_correlacions, hipotesis_eco = generar_sintesi_i_alertes_correlacio(df_filtrat)
+            if sintesi_correlacions:
+                st.markdown("#### 🔗 Patrons Estadístics i Correlacions Detectades")
+                for sc in sintesi_correlacions:
+                    st.info(sc)
+            if hipotesis_eco:
+                st.markdown("#### 💡 Hipòtesis Ecològiques Generades")
+                for he in hipotesis_eco:
+                    st.success(he)
 
         with sub_tab2:
             individus_unics = sorted([i for i in df_filtrat["individu_id"].dropna().unique() if i not in ("", "Sense ID", "Indeterminat")])
@@ -1183,4 +1153,3 @@ with tab3:
             ]
         })
         st.table(taula_comp)
-
