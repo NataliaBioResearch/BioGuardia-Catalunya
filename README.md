@@ -59,10 +59,10 @@
 
 ## 📊 Mòduls d'Anàlisi Ecològica i Machine Learning
 
-* **Índexs de Biodiversitat i Fenologia:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, la **taxa de reproducció / naixements (% cries)**, el seguiment d'espècies noves o desaparegudes entre períodes i la separació d'espècies domèstiques vs. autòctones.
-* **Anàlisi Bioclimàtica i Pressió Antròpica:** Corbes d'activitat segons temperatura, pressió atmosfèrica, boira/pluja, dia de la setmana (*entre setmana vs. cap de setmana*), presència humana i esdeveniments locals.
-* **Xarxa Col·laborativa i Alertes Desplegables:** Fusió de registres externs (CSV/Excel d'altres estacions o observadors), alertes interactives clicables i simulador predictiu d'avistaments.
-* **Validació Experta (*Human-in-the-loop*) i Benchmark ML:** Taula editable de revisió científica i pestanya d'avaluació experimental (*Baseline CNN vs. Transformer Multimodal*).
+* **Índexs de Biodiversitat, Esforç i Fenologia:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, l'**Índex d'Abundància Relativa (RAI per 100 dies actius)**, la **taxa de reproducció / naixements (% cries)**, el seguiment individual (`individu_id`) i les espècies noves o desaparegudes entre períodes.
+* **Mapes de Calor de Risc i Literatura Científica:** Capa de calor (*Heatmap*) sobre mapa satèl·lit per a punts crítics, detecció d'emergències sanitàries o plagues (<15 dies) vinculada a **OpenAlex**, correlacions multivariants i hipòtesis automàtiques.
+* **Anàlisi Bioclimàtica i Pressió Antròpica:** Corbes d'activitat segons temperatura, pressió atmosfèrica, qualitat de l'aire, boira/pluja, trànsit aeri/drons, vedes de caça/pesca i esdeveniments locals.
+* **Validació Experta (*Human-in-the-loop*) i Estàndards FAIR:** Taula editable amb **4 perfils de vista**, validació massiva, gestió **Privat vs. Compartit**, enmascarament espacial (~1 km) i exportació a **Darwin Core (GBIF)** i **Camtrap DP**.
 
 ---
 
@@ -70,20 +70,24 @@
 
 ```text
 BioGuardia-Catalunya/
-├── app.py                        # Interfície web principal (3 pestanyes: Càmera/Mapa, Tendències i Benchmark ML)
+├── app.py                        # Interfície web principal (Càmera/Mapa Heatmap, Tendències i Benchmark ML)
 ├── core/
-│   └── connectors.py             # Pipeline IA, FFmpeg, OpenCV RGPD, APIs (GBIF, iNat, Open-Meteo, OSM)
+│   └── connectors.py             # Pipeline IA, FFmpeg, OpenCV RGPD, Satèl·lit i APIs (GBIF, iNat, Open-Meteo, OSM, OpenSky, OpenAlex)
 ├── notebooks/
 │   └── avaluacio_models.ipynb    # Experimentació ML: Baselines vs. Multimodal, Cross-Validation i matrius
 ├── docs/
 │   ├── report.md                 # Documentació científica i tècnica (font Markdown)
+│   ├── slides.md                 # Presentació executiva (font Marp Markdown)
 │   ├── estil_pdf.css             # Full d'estils institucional per a la generació del PDF
 │   ├── report.pdf                # Report final compilat automàticament
+│   ├── slides.pdf                # Diapositives compilades automàticament
 │   └── img/                      # Captures de pantalla i gràfiques d'avaluació
 ├── .github/workflows/
-│   └── generar_pdf.yml           # Automatització CI/CD (Markdown + CSS -> PDF)
+│   ├── generar_pdf.yml           # Automatització CI/CD Report (Markdown + CSS -> PDF)
+│   └── generar_slides.yml        # Automatització CI/CD Slides (Marp -> PDF)
 ├── data/
 │   └── registre_global/          # Base de dades local CSV estandarditzada en UTC
 ├── requirements.txt              # Dependències del projecte
 └── README.md                     # Guia general del projecte
 ```
+
