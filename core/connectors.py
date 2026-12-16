@@ -797,7 +797,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
         "lon": float(lon),
         "etiqueta": "📍 Estació / Posició GPS",
         "data_obs": "Punt de control actiu",
-        "color":,
+        "color": list((255, 75, 75)),
         "radi": 250
     }]
     if not mode_online:
@@ -832,7 +832,7 @@ def obtenir_observacions_mapa(lat, lon, radi_km=5, max_obs=40, mode_online=True)
                     "lon": float(coords[0]),
                     "etiqueta": etiqueta_text,
                     "data_obs": f"Observat el: {data_obs}",
-                    "color":,
+                    "color": list((46, 139, 87)),
                     "radi": 110
                 })
     except Exception:
