@@ -859,14 +859,15 @@ with tab2:
                 st.success(f"✅ Sincronitzat: {len(compartits)} registres compartits a la xarxa comuna i {len(privats)} mantinguts en privat!")
 
             enmascarar_coords = st.checkbox("🛡️ Arrodonir coordenades (quadrícula ~1 km) per a espècies amenaçades (UICN) o registres privats en exportar", value=True)
-            df_export = df_editat.copy()
+            df_export = df_filtrat.drop(columns=["fotograma", "estacio_any", "dia_setmana", "tipus_dia", "context_humà"], errors="ignore").copy()
+            df_export.update(df_editat)
             if enmascarar_coords:
                 if "visibilitat" in df_export.columns and "lat" in df_export.columns and "lon" in df_export.columns:
                     mask_sensible = df_export["visibilitat"].astype(str).str.startswith("🔒")
                     if "estat_uicn" in df_export.columns:
                         mask_sensible = mask_sensible | df_export["estat_uicn"].astype(str).str.contains("⚠️", na=False)
-                    df_export = df_filtrat.drop(columns=["fotograma", "estacio_any", "dia_setmana", "tipus_dia", "context_humà"], errors="ignore").copy()
-                    df_export.update(df_editat)
+                    df_export.loc[mask_sensible, "lat"] = pd.to_numeric(df_export.loc[mask_sensible, "lat"], errors="coerce").round(2)
+                    df_export.loc[mask_sensible, "lon"] = pd.to_numeric(df_export.loc[mask_sensible, "lon"], errors="coerce").round(2)
 
             st.divider()
             st.markdown("#### 📤 Exportació de Dades, Estàndard GBIF i Dossier Científic")
