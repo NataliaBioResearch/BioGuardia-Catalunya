@@ -125,9 +125,9 @@ style: |
 <div class="card">
 
 ## 🟢 Solució i Preprocessament
-* **Dades de camp:** Serralada de Marina (dia RGB, nit infrarojos IR, àudio i soroll).
-* **Segmentació (`FFmpeg`):** Clips de 25s a 2 FPS preservant resolució OCR + conversió a **UTC**.
-* **Privacitat (`OpenCV`):** Detecció i difuminat automàtic de persones (*Gaussian Blur* RGPD).
+* **Dades multi-sensor:** Càmera/IR, tèrmica, aus, **ratpenats (`kHz`)**, **cetacis**, **PIT-RFID**, **eDNA** i rastres.
+* **Segmentació (`FFmpeg`):** Clips de 25s a 2 FPS preservant OCR + conversió a **UTC**.
+* **Privacitat (`OpenCV`):** Difuminat automàtic de persones (*RGPD*) + control **Privat vs. Compartit**.
 
 </div>
 </div>
@@ -138,24 +138,23 @@ Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; K
 
 ---
 
-# 2. Arquitectura Híbrida: Edge, Cascada i Transformer
+# 2. Arquitectura Híbrida i Enriquiment Integral (UTC)
 
 <div class="cols">
 <div class="card">
 
-## ⚡ Tres Modes d'Execució
+## ⚡ Tres Modes d'Execució IA
 * **Offline / Edge (*Baseline*):** CNN local (`MobileNetV3-Small`) + anàlisi HSV (~0,15 s).
 * **Cascada (Edge → Núvol):** Prefiltre local de fotogrames buits abans de l'API.
-* **Online Multimodal:** *Gemini 3.5* (vídeo + àudio/kHz + OCR + signatures vocals).
+* **Online Multimodal:** *Gemini 3.5* (vídeo, àudio/kHz, OCR, benestar i satèl·lit).
 
 </div>
 <div class="card">
 
-## 🌍 Interrelació de Fonts Externes (UTC)
-* **Clima i Boira:** Open-Meteo Archive (Tª, P, H, vent, visibilitat WMO).
-* **Astronomia:** Alçada solar i fase lunar (*PyEphem*).
-* **Territori i Mar:** OpenStreetMap Overpass (carreteres, rius, nuclis urbans i costa).
-* **Taxonomia i Normativa:** **GBIF Backbone** + **iNaturalist** (actualització dinàmica d'invasores, UICN i fenologia).
+## 🌍 Fusió Ambiental i Territorial (UTC)
+* **Clima, Sòl i Aire:** Open-Meteo (Tª, boira, humitat sòl, PM2.5, PM10, NO2).
+* **Territori i Teledetecció:** Copernicus DEM (altitud), OSM (hàbitat/costa), **Satèl·lit 400×400 m** i **OpenSky** (trànsit aeri/drons).
+* **Biodiversitat i Ciència:** **GBIF**, **iNaturalist**, vedes de caça/pesca i **OpenAlex** (articles/tesis).
 
 </div>
 </div>
@@ -163,6 +162,7 @@ Referències: Wearn & Glover-Kapfer (2019), <i>Royal Society Open Science</i>; K
 <div class="cite">
 Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al. (2018), <i>PNAS</i>.
 </div>
+
 ---
 
 # 3. Resultats Experimentals i Validació Creuada
@@ -199,9 +199,9 @@ Referències: Howard et al. (2019), <i>ICCV</i> (MobileNetV3); Norouzzadeh et al
 <div class="card">
 
 ## 🏛️ Gestió Ambiental, Marina i Recerca
-* **Multi-sensor:** Càmera/IR, tèrmica, aus, **ultrasons ratpenats (`kHz`)**, **cetacis**, **PIT-RFID**, **eDNA** i rastres.
-* **Indicadors i Seguiment:** **Índex RAI (100 dies)**, **Shannon (H')**, **% cries** i historial per **`individu_id`**.
-* **Privacitat i Estàndards:** Control **Privat vs. Compartit**, enmascarament (~1 km) i exportació **Darwin Core** / **Camtrap DP**.
+* **Risc i Síntesi:** **Mapa de calor (Heatmap)**, **alertes de brot/plaga + OpenAlex**, correlacions i hipòtesis automàtiques.
+* **Indicadors i Seguiment:** **Índex RAI (100d)**, **Shannon (H')**, **benestar animal** i historial per **`individu_id`**.
+* **Privacitat i Estàndards:** Control **Privat/Compartit**, enmascarament (~1 km) i exportació **Darwin Core** / **Camtrap DP**.
 
 </div>
 <div>
@@ -230,9 +230,9 @@ Referència: Bubnicki et al. (2024), <i>Remote Sensing in Ecology and Conservati
 </div>
 <div class="card">
 
-## 🚀 Millores Implementades i Evolució
-* **Ja operatiu:** Mode **Cascada (Edge → Núvol)**, actualització normativa dinàmica per data, espectrogrames acústics, control **Privat/Compartit** i **Camtrap DP**.
-* **Pròxims passos:** Integració de classificadors acústics específics de quiròpters (*Tadarida* / *SonoBat*) i validació amb campanyes de camp multi-estació.
+## 🚀 Capacitats Operatives i Evolució
+* **Ja implementat:** Mode **Cascada**, teledetecció satèl·lit, qualitat de l'aire, trànsit aeri/drons, **Heatmap de risc**, alertes epidemiològiques (**OpenAlex**) i **Camtrap DP**.
+* **Pròxims passos:** Integració de classificadors acústics específics de quiròpters (*Tadarida* / *SonoBat*) i validació multi-campanya.
 
 </div>
 </div>
