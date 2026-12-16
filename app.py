@@ -945,7 +945,7 @@ with tab2:
                 cols_mostrar = [c for c in COLUMNES if c != "fotograma"]
 
             cols_valides = [c for c in cols_mostrar if c in df_filtrat.columns]
-            df_per_editar = df_filtrat[cols_valides].copy()
+            df_per_editar = df_filtrat[cols_valides].replace("N/D", "—").copy()
             df_per_editar["validacio"] = df_per_editar["validacio"].fillna("⏳ Pendent").astype(str)
             df_per_editar.loc[~df_per_editar["validacio"].isin(["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"]), "validacio"] = "⏳ Pendent"
 
