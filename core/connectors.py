@@ -67,6 +67,8 @@ NOMS_CATALANS_NORMALITZATS = {
     "Globicephala melas": "Cap d'olla negre",
     "Physeter macrocephalus": "Catxalot",
     "Balaenoptera physalus": "Rorqual comú"
+    "Gulosus aristotelis": "Corb marí emplomallat", 
+    "Phalacrocorax carbo": "Corb marí gros",
 }
 
 ESPECIES_AUTOCTONES_CAT = {
