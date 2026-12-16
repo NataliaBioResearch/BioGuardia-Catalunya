@@ -623,6 +623,24 @@ with tab2:
         m3.metric("Shannon (H') / Taxa Cries", f"{shannon_h:.2f} / {taxa_naixements}%")
         m4.metric("Temp. mitjana (UTC)", temp_mitjana)
 
+        sub_tab1, sub_tab2, sub_tab3 = st.tabs([
+            "🚨 Alertes, Correlacions i Hipòtesis",
+            "📈 Gràfiques Bioclimàtiques i Individus",
+            "🧑‍🔬 Validació Experta i Exportació"
+        ])
+
+        with sub_tab1:
+            alertes_corr, hipotesis_eco = generar_sintesi_i_alertes_correlacio(df_filtrat, mode_online=mode_online)
+            if alertes_corr or hipotesis_eco:
+                with st.expander(f"🧠 Correlacions Significatives i Hipòtesis Ecològiques ({len(alertes_corr)} alerta/es)", expanded=True):
+                    for al in alertes_corr:
+                        st.warning(al)
+                    if hipotesis_eco:
+                        st.markdown("##### 🔬 Hipòtesis de Recerca Generades Automàticament")
+                        for h in hipotesis_eco:
+                            st.info(h)
+            # (Aquí mantens els teus expanders existents d'invasores, migradores, sanitat i alertes avançades)
+
         individus_unics = sorted([i for i in df_filtrat["individu_id"].dropna().unique() if i not in ("", "Sense ID", "Indeterminat")])
         if individus_unics:
             with st.expander("🆔 Seguiment Individual (Marques físiques, PIT-RFID ratpenats o Signatures vocals)"):
