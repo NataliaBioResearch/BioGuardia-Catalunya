@@ -167,15 +167,15 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-with st.expander("🧭 Com funciona BioGuardia Catalunya? (Guia ràpida d'entrada i anàlisi de dades)", expanded=True):
+with st.expander("🧭 Com funciona BioGuardia Catalunya? (Guia ràpida)", expanded=True):
     st.markdown("""
     <style>
         .flow-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 14px;
-            margin-top: 6px;
-            margin-bottom: 8px;
+            margin-top: 4px;
+            margin-bottom: 6px;
         }
         .flow-card {
             background-color: #f8fafc;
@@ -184,33 +184,22 @@ with st.expander("🧭 Com funciona BioGuardia Catalunya? (Guia ràpida d'entrad
             border-radius: 10px;
             padding: 12px 15px;
         }
-        .flow-card h4 {
-            color: #064e3b !important;
-            margin: 0 0 6px 0;
-            font-size: 0.98rem;
-        }
-        .flow-card p {
-            color: #334155;
-            margin: 0;
-            font-size: 0.85rem;
-            line-height: 1.4;
-        }
-        @media (max-width: 768px) {
-            .flow-grid { grid-template-columns: 1fr; }
-        }
+        .flow-card h4 { color: #064e3b !important; margin: 0 0 6px 0; font-size: 0.96rem; }
+        .flow-card p { color: #334155; margin: 0; font-size: 0.84rem; line-height: 1.4; }
+        @media (max-width: 768px) { .flow-grid { grid-template-columns: 1fr; } }
     </style>
     <div class="flow-grid">
         <div class="flow-card">
-            <h4>⚙️ 1. Configura (Barra Esquerra)</h4>
-            <p>Tria el <b>motor IA</b> (Online, Cascada o Offline), el <b>tipus de sensor</b> (càmera, àudio, ultrasons, cetacis, eDNA) i la <b>privacitat</b> (Compartit o Privat).</p>
+            <h4>📥 Pestanya 1 · Entrada de Dades</h4>
+            <p>Puja aquí <b>qualsevol arxiu</b> (vídeo, foto, àudio, tèrmica o CSV/Excel). El sistema detecta sol el format, l'espècie, la ubicació i el clima.</p>
         </div>
         <div class="flow-card">
-            <h4>📥 2. Entra Dades (Pestanyes 1 i 2)</h4>
-            <p>Arrossega <b>vídeos, fotos o àudios</b> a la <i>Pestanya 1</i>, o importa taules externes (CSV/Excel) i sincronitza cites de Catalunya a la <i>Pestanya 2</i>.</p>
+            <h4>📊 Pestanya 2 · Anàlisi i Resultats</h4>
+            <p>Explora el <b>mapa de calor de risc</b>, alertes sanitàries (<b>OpenAlex</b>), índexs <b>RAI i Shannon</b>, valida cites i exporta a <b>Darwin Core / Camtrap DP</b>.</p>
         </div>
         <div class="flow-card">
-            <h4>📊 3. Analitza i Exporta (Pestanya 2)</h4>
-            <p>Consulta el <b>mapa de calor de risc</b>, alertes sanitàries (<b>OpenAlex</b>), índexs <b>RAI i Shannon</b>, valida registres i exporta a <b>Darwin Core / Camtrap DP</b>.</p>
+            <h4>🧪 Pestanya 3 · Avaluació Científica</h4>
+            <p>Consulta la comparativa tècnica entre la IA multimodal i els models locals (<i>baselines</i>), matrius de confusió i validació creuada.</p>
         </div>
     </div>
     """, unsafe_allow_html=True)
