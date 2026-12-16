@@ -1188,3 +1188,348 @@ def convertir_a_camtrap_dp(df):
     cdp["classificationConfidence"] = df["confianca_ia"]
     cdp["observationComments"] = df["estat_sanitari"] + " | " + df["notes"].astype(str)
     return cdp
+
+def obtenir_altitud_i_habitat(lat, lon, mode_online=True):
+    """Obté l'altitud (m s.n.m.) via Copernicus DEM i l'hàbitat/vegetació/urbanisme via OSM."""
+    if not mode_online or lat is None or lon is None:
+        return "N/D", "📴 Sense anàlisi territorial (Offline)"
+
+    altitud_str = "N/D"
+    try:
+        r_elev = requests.get(
+            "https://open-meteo.com",
+            params={"latitude": lat, "longitude": lon},
+            timeout=5
+        ).json()
+        if r_elev.get("elevation"):
+            altitud_str = f"{int(round(r_elev['elevation'][0]))} m"
+    except Exception:
+        pass
+
+    try:
+        url = "https://overpass-api.de"
+        consulta = f"""
+        [out:json][timeout:7];
+        (
+          way(around:250,{lat},{lon})["natural"~"wood|scrub|heath|grassland|wetland|water|bare_rock|sand|coastline"];
+          relation(around:250,{lat},{lon})["natural"~"wood|scrub|heath|grassland|wetland"];
+          way(around:250,{lat},{lon})["landuse"~"forest|meadow|farmland|orchard|vineyard|residential|industrial|commercial|quarry"];
+          way(around:250,{lat},{lon})["highway"~"motorway|trunk|primary|secondary|tertiary"];
+          way(around:250,{lat},{lon})["waterway"~"river|stream"];
+        );
+        out tags 10;
+        """
+        resp = requests.post(url, data={"data": consulta}, timeout=8).json()
+        elements = resp.get("elements", list())
+        if not elements:
+            return altitud_str, "🌿 Mosaic agroforestal / Medi pelàgic"
+
+        etiquetes = set()
+        for el in elements:
+            tags = el.get("tags", dict())
+            nat = tags.get("natural", "")
+            lu = tags.get("landuse", "")
+            if nat == "wood" or lu == "forest":
+                etiquetes.add("🌲 Bosc / Massa forestal")
+            elif nat in ("scrub", "heath"):
+                etiquetes.add("🌿 Matollar / Garriga mediterrània")
+            elif nat == "grassland" or lu == "meadow":
+                etiquetes.add("🌾 Prat / Pastura")
+            elif lu in ("farmland", "orchard", "vineyard"):
+                etiquetes.add("🚜 Sòl agrícola / Conreus")
+            elif nat in ("wetland", "water") or "waterway" in tags:
+                etiquetes.add("💧 Aiguamoll / Curs fluvial")
+            elif nat in ("bare_rock", "sand"):
+                etiquetes.add("🪨 Roquissar / Sòl nu")
+            elif nat == "coastline":
+                etiquetes.add("⚓ Litoral / Medi marí")
+
+            if lu in ("residential", "industrial", "commercial"):
+                etiquetes.add("🏘️ Sòl urbà / Industrial (<250m)")
+            if "highway" in tags:
+                etiquetes.add("🚨 Infraestructura viària (<250m)")
+
+        habitat_str = " | ".join(sorted(list(etiquetes))) if etiquetes else "🌿 Hàbitat mixt no classificat"
+        return altitud_str, habitat_str
+    except Exception:
+        return altitud_str, "⚪ Hàbitat no verificat"
+
+def obtenir_qualitat_aire_utc(lat, lon, data_utc_str=None, hora_utc_str=None, mode_online=True):
+    """Obté partícules en suspensió (PM2.5, PM10), NO2 i índex EAQI via Open-Meteo Air Quality."""
+    if not mode_online or lat is None or lon is None or not data_utc_str or data_utc_str == "Sense data":
+        return "N/D", "⚪ Sense dades aire"
+    try:
+        hora_num = int(str(hora_utc_str).split(":")[0]) if hora_utc_str and ":" in str(hora_utc_str) else 12
+        url = "https://open-meteo.com"
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "pm10,pm2_5,nitrogen_dioxide,european_aqi",
+            "start_date": data_utc_str,
+            "end_date": data_utc_str,
+            "timezone": "UTC"
+        }
+        res = requests.get(url, params=params, timeout=6).json()
+        hourly = res.get("hourly", dict())
+        if hourly and "pm2_5" in hourly and len(hourly["pm2_5"]) > hora_num:
+            pm25 = hourly["pm2_5"][hora_num]
+            pm10 = hourly["pm10"][hora_num]
+            no2 = hourly["nitrogen_dioxide"][hora_num]
+            eaqi = hourly["european_aqi"][hora_num]
+            resum = f"PM2.5: {pm25} µg/m³ | PM10: {pm10} µg/m³ | NO2: {no2} µg/m³ (EAQI: {eaqi})"
+            supera = (pm25 is not None and pm25 > 15) or (pm10 is not None and pm10 > 45) or (no2 is not None and no2 > 25)
+            estat_aire = "🔴 Supera llindar OMS" if supera else "🟢 Qualitat bona"
+            return resum, estat_aire
+    except Exception:
+        pass
+    return "N/D", "⚪ Sense dades aire"
+
+def avaluar_pressions_i_llindars(nom_cientific, grup_tax, habitat_str, data_utc_str, temp_c, humitat, estat_uicn, estat_aire):
+    """Determina estacionalitat agrícola, pressió de caça/pesca (veda vs hàbil) i llindars ambientals."""
+    mes = int(str(data_utc_str).split("-")[1]) if "-" in str(data_utc_str) else None
+    nom_l = str(nom_cientific).lower()
+    hab_l = str(habitat_str).lower()
+    grup_l = str(grup_tax).lower()
+
+    info_paisatge = []
+    if "agrícola" in hab_l or "conreus" in hab_l:
+        cicles = {
+            1: "Repòs hivernal / Poda", 2: "Floració ametller/fruiter", 3: "Brotació primaveral",
+            4: "Creixement cereal/vinya", 5: "Floració cultius estiu", 6: "Sega cereal / Maduració",
+            7: "Rostoll estival / Regadiu", 8: "Collita fruita / Pre-verema", 9: "Verema / Llaurada",
+            10: "Sembra cereal tardor", 11: "Collita oliva / Germinació", 12: "Repòs hivernal"
+        }
+        info_paisatge.append(f"🌾 Cultiu ({cicles.get(mes, 'Cicle anual')})")
+    if "forestal" in hab_l or "bosc" in hab_l:
+        info_paisatge.append("🌲 Cobertura forestal / Renaturalització")
+    elif "matollar" in hab_l or "garriga" in hab_l:
+        info_paisatge.append("🌿 Regeneració arbustiva / Matollar")
+    elif "urbà" in hab_l or "industrial" in hab_l:
+        info_paisatge.append("🏗️ Pressió urbanística / Fragmentació")
+
+    cinegetiques_majors = ("sus scrofa", "capreolus capreolus", "cervus elaphus", "dama dama", "rupicapra pyrenaica", "ovis gmelini")
+    cinegetiques_menors = ("vulpes vulpes", "oryctolagus cuniculus", "lepus granatensis", "alectoris rufa", "columba palumbus", "turdus philomelos", "scolopax rusticola")
+    regulacio = "🛡️ Espècie no cinegètica / Protegida"
+
+    if any(sp in nom_l for sp in cinegetiques_majors):
+        if mes in (9, 10, 11, 12, 1, 2, 3):
+            regulacio = "🎯 Cinegètica Major: Període HÀBIL de caça (Batudes)"
+        else:
+            regulacio = "🚫 Cinegètica Major: Època de VEDA (Cria/Gestació)"
+    elif any(sp in nom_l for sp in cinegetiques_menors):
+        if mes in (10, 11, 12, 1, 2):
+            regulacio = "🎯 Cinegètica Menor: Període HÀBIL de caça"
+        else:
+            regulacio = "🚫 Cinegètica Menor: Època de VEDA"
+    elif "actinopterygii" in grup_l or "mollusca" in grup_l or "crustacea" in grup_l or "marí" in hab_l or "fluvial" in hab_l:
+        if "cetacea" in grup_l or "delphinidae" in grup_l or "balaenopteridae" in grup_l:
+            regulacio = "🐋 Cetaci estrictament protegit (Sense pesca)"
+        elif mes in (3, 4, 5, 6, 7, 8, 9):
+            regulacio = "🎣 Medi aquàtic: Temporada alta de pesca"
+        else:
+            regulacio = "🐟 Medi aquàtic: Temporada baixa / Vedes hivernals"
+
+    alertes_llindar = []
+    if "Supera llindar" in str(estat_aire):
+        alertes_llindar.append("Contaminació aire > llindar OMS")
+    try:
+        if temp_c != "N/D" and humitat != "N/D" and float(temp_c) > 32.0 and float(humitat) < 30.0:
+            alertes_llindar.append("Estrès bioclimàtic extrem (Calor/Sequera)")
+    except Exception:
+        pass
+    if "⚠️" in str(estat_uicn) and ("urbà" in hab_l or "HÀBIL" in regulacio):
+        alertes_llindar.append("Espècie sensible sota pressió antròpica")
+
+    if len(alertes_llindar) >= 2:
+        llindar_final = f"🔴 CRÍTIC: {' + '.join(alertes_llindar)}"
+    elif len(alertes_llindar) == 1:
+        llindar_final = f"🟡 ALERTA LLINDAR: {alertes_llindar[0]}"
+    else:
+        llindar_final = "🟢 DINS DE LLINDAR AMBIENTAL PERMÈS"
+
+    paisatge_str = " | ".join(info_paisatge) if info_paisatge else "🌿 Medi natural sense alteració"
+    return f"{paisatge_str} || {regulacio}", llindar_final
+
+def analitzar_terreny_satelit(lat, lon, data_utc_str=None, mode_online=True):
+    """Descarrega la tessel·la satèl·lit del punt (lat, lon) i analitza l'estat del terreny (cultius, sega, obres, incendi)."""
+    if not mode_online or lat is None or lon is None:
+        return "📴 Sense teledetecció (Offline)", ""
+
+    try:
+        delta = 0.0022
+        bbox = f"{lon - delta},{lat - delta},{lon + delta},{lat + delta}"
+        url_img = (
+            "https://arcgisonline.com"
+            f"?bbox={bbox}&bboxSR=4326&size=400,400&imageSR=4326&format=jpg&f=image"
+        )
+        resp_img = requests.get(url_img, timeout=8)
+        if resp_img.status_code != 200 or not resp_img.content:
+            return "⚪ Imatge satèl·lit no disponible", ""
+
+        b64_terreny = f"data:image/jpeg;base64,{base64.b64encode(resp_img.content).decode('utf-8')}"
+        client = obtenir_client_gemini()
+        if client is None:
+            return "🛰️ Ortofoto capturada (pendent anàlisi IA)", b64_terreny
+
+        prompt_terreny = f"""
+        Analitza aquesta imatge aèria / satèl·lit d'alta resolució (400x400 m) centrada a ({lat}, {lon}), data {data_utc_str or 'actual'}.
+        Identifica en UNA SOLA LÍNIA concisa (màxim 15 paraules) l'estat físic del terreny i possibles pertorbacions (Bosc dens, Matollar, Cultiu verd/madur, Camp segat/rostoll, Zona cremada/incendi, Tala, Noves carreteres/obres, Urbanització).
+        """
+        part_img = types.Part.from_bytes(data=resp_img.content, mime_type="image/jpeg")
+        resposta = None
+        for mod in ["gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+            try:
+                resposta = client.models.generate_content(model=mod, contents=[part_img, prompt_terreny])
+                if resposta and resposta.text:
+                    break
+            except Exception:
+                continue
+
+        diagnosi = resposta.text.strip().replace("\n", " ") if (resposta and resposta.text) else "🛰️ Cobertura territorial registrada"
+        return diagnosi, b64_terreny
+    except Exception:
+        return "⚪ Error en lectura satèl·lit", ""
+
+def avaluar_agents_externs_i_aire(lat, lon, notes_ia="", data_utc_str=None, hora_utc_str=None, mode_online=True):
+    """Detecta trànsit aeri, parcs eòlics/heliports, humitat del sòl i agents externs (drons, maquinària, trets)."""
+    agents = []
+    notes_l = str(notes_ia).lower()
+
+    if any(p in notes_l for p in ("dron", "drone", "uav", "hèlix")):
+        agents.append("🛸 Dron / UAV detectat a l'escena")
+    if any(p in notes_l for p in ("helicòpter", "avioneta", "avió", "aeronau")):
+        agents.append("🚁 Aeronau / Helicòpter a baixa alçada")
+    if any(p in notes_l for p in ("tret", "detonació", "escopeta", "caçador")):
+        agents.append("💥 Detonació / Activitat cinegètica")
+    if any(p in notes_l for p in ("motoserra", "tractor", "maquinària", "excavadora")):
+        agents.append("🚜 Maquinària forestal / agrícola")
+
+    if not mode_online or lat is None or lon is None:
+        return " | ".join(agents) if agents else "🟢 Sense pertorbacions aèries/externes", "N/D"
+
+    try:
+        url_osm = "https://overpass-api.de"
+        consulta = f"""
+        [out:json][timeout:6];
+        (
+          node(around:3000,{lat},{lon})["aeroway"~"aerodrome|helipad"];
+          way(around:3000,{lat},{lon})["aeroway"~"aerodrome|helipad|runway"];
+          node(around:3000,{lat},{lon})["power"="generator"]["generator:source"="wind"];
+        );
+        out tags 5;
+        """
+        res_osm = requests.post(url_osm, data={"data": consulta}, timeout=6).json()
+        for el in res_osm.get("elements", list()):
+            tags = el.get("tags", dict())
+            if "aeroway" in tags:
+                agents.append("✈️ Proximitat Heliport / Aeròdrom (<3km - Trànsit aeri)")
+            if tags.get("generator:source") == "wind":
+                agents.append("🌬️ Parc Eòlic (<3km - Risc col·lisió aus/quiròpters)")
+    except Exception:
+        pass
+
+    try:
+        if data_utc_str == datetime.now(timezone.utc).strftime("%Y-%m-%d"):
+            d = 0.09
+            url_sky = f"https://opensky-network.org{lat-d}&lomin={lon-d}&lamax={lat+d}&lomax={lon+d}"
+            r_sky = requests.get(url_sky, timeout=4)
+            if r_sky.status_code == 200:
+                estats = r_sky.json().get("states") or list()
+                vols_baixos = [s for s in estats if s[7] is not None and float(s[7]) < 1500]
+                if vols_baixos:
+                    agents.append(f"🛩️ {len(vols_baixos)} aeronau(s) a baixa alçada (<1500m - OpenSky)")
+    except Exception:
+        pass
+
+    sol_str = "N/D"
+    try:
+        if data_utc_str and data_utc_str != "Sense data":
+            hora_num = int(str(hora_utc_str).split(":")[0]) if hora_utc_str and ":" in str(hora_utc_str) else 12
+            r_sol = requests.get(
+                "https://open-meteo.com",
+                params={
+                    "latitude": lat, "longitude": lon,
+                    "start_date": data_utc_str, "end_date": data_utc_str,
+                    "hourly": "soil_moisture_0_to_7cm,shortwave_radiation",
+                    "timezone": "UTC"
+                },
+                timeout=5
+            ).json()
+            h_data = r_sol.get("hourly", dict())
+            if h_data and "soil_moisture_0_to_7cm" in h_data and len(h_data["soil_moisture_0_to_7cm"]) > hora_num:
+                sm = h_data["soil_moisture_0_to_7cm"][hora_num]
+                rad = h_data["shortwave_radiation"][hora_num]
+                sol_str = f"Humitat sòl: {sm} m³/m³ | Radiació: {rad} W/m²"
+    except Exception:
+        pass
+
+    agents_final = " | ".join(sorted(list(set(agents)))) if agents else "🟢 Sense pertorbacions aèries/externes"
+    return agents_final, sol_str
+
+def generar_sintesi_i_alertes_correlacio(df, mode_online=True):
+    """Calcula correlacions estadístiques multivariants, dispara alertes significatives i redacta hipòtesis ecològiques."""
+    alertes_sig = []
+    troballes = []
+
+    if df is None or len(df) < 3:
+        return [], ["ℹ️ Calen almenys 3 registres filtrats per calcular correlacions significatives."]
+
+    df_num = df.copy()
+    df_num["temp_num"] = pd.to_numeric(df_num["temp_c"], errors="coerce")
+    df_num["alt_num"] = pd.to_numeric(df_num.get("altitud_m", pd.Series(dtype=str)).astype(str).str.replace(" m", "", regex=False), errors="coerce")
+
+    if df_num["temp_num"].notna().sum() >= 4 and df_num["alt_num"].notna().sum() >= 4:
+        corr_ta = df_num["temp_num"].corr(df_num["alt_num"])
+        if pd.notna(corr_ta) and abs(corr_ta) >= 0.6:
+            alertes_sig.append(f"📈 **Gradient Altitudinal Significatiu (r = {corr_ta:.2f}):** Forta associació entre cota ({int(df_num['alt_num'].min())}–{int(df_num['alt_num'].max())} m) i règim tèrmic.")
+            troballes.append(f"Correlació temperatura-altitud r={corr_ta:.2f}")
+
+    if "agents_externs" in df.columns:
+        amb_pertorb = df[~df["agents_externs"].astype(str).str.startswith("🟢")]
+        if len(amb_pertorb) > 0:
+            pct_pert = round((len(amb_pertorb) / len(df)) * 100, 1)
+            esp_afectades = ", ".join(amb_pertorb["especie"].dropna().unique()[:4])
+            if pct_pert >= 20.0 or amb_pertorb["estat_uicn"].astype(str).str.contains("⚠️", na=False).any():
+                alertes_sig.append(f"🚨 **Alerta de Pertorbació Externa ({pct_pert}%):** Agents externs (trànsit aeri/drons/maquinària/caça) coexistint amb: *{esp_afectades}*.")
+            troballes.append(f"Pertorbacions externes en el {pct_pert}% de captures ({esp_afectades})")
+
+    if "llindar_ambiental" in df.columns:
+        critics = df[df["llindar_ambiental"].astype(str).str.contains("🔴|🟡", na=False)]
+        if len(critics) > 0:
+            pct_crit = round((len(critics) / len(df)) * 100, 1)
+            alertes_sig.append(f"⚠️ **Superació de Llindars Ambientals ({pct_crit}%):** {len(critics)} observació(ns) sota estrès de qualitat de l'aire (PM2.5/NO2) o calor extrema.")
+            troballes.append(f"{len(critics)} registres fora de llindar ambiental òptim")
+
+    if "estat_terreny_sat" in df.columns:
+        canvis_terreny = df[df["estat_terreny_sat"].astype(str).str.contains("segat|cremada|incendi|obres|tala|carreteres", case=False, na=False)]
+        if len(canvis_terreny) > 0:
+            esp_terreny = ", ".join(canvis_terreny["especie"].dropna().unique()[:4])
+            alertes_sig.append(f"🛰️ **Canvi Coetani del Terreny Detectat per Satèl·lit:** Associat a sega, obres o pertorbació amb presència de: *{esp_terreny}*.")
+            troballes.append(f"Alteració del terreny per satèl·lit vinculada a {esp_terreny}")
+
+    hipotesis = []
+    if troballes:
+        resum_dades = f"Registres: {len(df)} | Espècies: {df['nom_cientific'].nunique()} | Troballes: {'; '.join(troballes)}"
+        if mode_online:
+            client = obtenir_client_gemini()
+            if client is not None:
+                try:
+                    prompt_hip = f"""
+                    Ets un ecòleg quantitatiu. A partir d'aquestes evidències estadístiques de BioGuardia Catalunya:
+                    {resum_dades}
+                    Redacta 2 hipòtesis científiques breus i contrastables (en català, màxim 2 línies cadascuna) sobre la relació entre aquestes variables ambientals i la biodiversitat observada.
+                    """
+                    for mod in ["gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+                        try:
+                            r = client.models.generate_content(model=mod, contents=prompt_hip)
+                            if r and r.text:
+                                hipotesis = [lin.strip() for lin in r.text.strip().split("\n") if lin.strip()]
+                                break
+                        except Exception:
+                            continue
+                except Exception:
+                    pass
+        if not hipotesis:
+            hipotesis = [f"🔬 **Hipòtesi de treball:** Les condicions detectades ({'; '.join(troballes)}) modulen l'activitat i la distribució espacial de les espècies registrades."]
+
+    return alertes_sig, hipotesis
