@@ -673,24 +673,28 @@ def connectar_google_sheets(mode_online=True):
         return None
 
 def carregar_dades_globals(ruta_local, columnes, mode_online=True):
-    full = connectar_google_sheets(mode_online=mode_online)
-    if full is not None:
-        registres = full.get_all_records()
-        if registres:
-            df = pd.DataFrame(registres)
-            for col in columnes:
-                if col not in df.columns:
-                    df[col] = ""
-            return df[columnes]
-        return pd.DataFrame(columns=columnes)
-    if os.path.exists(ruta_local):
-        df = pd.read_csv(ruta_local)
-        for col in columnes:
-            if col not in df.columns:
-                df[col] = ""
-        return df[columnes]
-    return pd.DataFrame(columns=columnes)
+    """Carrega les dades des de Google Sheets (si està configurat) o des del CSV local."""
+    df = pd.DataFrame(columns=columnes)
+    if mode_online:
+        full = connectar_google_sheets(mode_online=True)
+        if full is not None:
+            try:
+                dades = full.get_all_records()
+                if dades:
+                    df = pd.DataFrame(dades)
+            except Exception:
+                pass
+    if df.empty and os.path.exists(ruta_local):
+        try:
+            df = pd.read_csv(ruta_local)
+        except Exception:
+            df = pd.DataFrame(columns=columnes)
 
+    for col in columnes:
+        if col not in df.columns:
+            df[col] = "N/D"
+    return df[columnes] if not df.empty else pd.DataFrame(columns=columnes)
+    
 def desar_dades_globals(df_nou, ruta_local, columnes, mode_online=True, sobreescriure=False):
     if sobreescriure:
         df_combinat = df_nou.copy()
