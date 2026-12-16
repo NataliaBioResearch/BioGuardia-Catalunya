@@ -484,15 +484,38 @@ with st.sidebar:
     st.caption("☁️ Connectat a Google Sheets" if (mode_online and connectar_google_sheets(mode_online=True) is not None) else ("📴 Mode local" if not mode_online else "💾 Base de dades sincronitzada"))
 
 tab1, tab2, tab3 = st.tabs([
-    "🤖 1. Càmera / Sensors IA i Mapa",
-    "📊 2. Tendències, Evolució i Darwin Core",
-    "🧪 3. Benchmark ML i Avaluació (Rúbrica)"
+    "📥 1. Entrada de Dades",
+    "📊 2. Anàlisi i Resultats",
+    "🧪 3. Avaluació Científica ML"
 ])
 
 with tab1:
-    if lat is not None and lon is not None:
-        st.subheader(f"🗺️ Mapa interactiu: {nom_estacio or 'Ubicació seleccionada'}")
-        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
+    clips_camera = st.file_uploader(
+        "Arrossega aquí vídeos, fotos, àudios, registres de radiofreqüència o taules (CSV / Excel):",
+        accept_multiple_files=True
+    )
+
+    with st.expander("📍 Indicar ubicació manualment (només si els arxius no porten GPS ni nom de lloc)", expanded=False):
+        ubicacio_gps = streamlit_geolocation()
+        if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
+            st.session_state.lat_auto = float(ubicacio_gps["latitude"])
+            st.session_state.lon_auto = float(ubicacio_gps["longitude"])
+            st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
+            st.success(f"Ubicació detectada: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
+
+        c_loc1, c_loc2, c_loc3, c_loc4 = st.columns([2, 1, 1, 1])
+        nom_estacio = c_loc1.text_input("Nom del lloc:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
+        lat = c_loc2.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="Auto")
+        lon = c_loc3.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="Auto")
+        radi_mapa = c_loc4.slider("Radi mapa (km)", min_value=1, max_value=25, value=5)
+
+    if clips_camera:
+        st.info(f"📁 **{len(clips_camera)} arxiu(s)** preparats per processar en mode **{mode_execucio}**.")
+        if st.button("🚀 Processar i integrar dades", type="primary"):
+            barra = st.progress(0)
+            resultats_lot = list()
+            st.session_state.avisos_meteo = list()
+            st.session_state.soroll_descartat = 0
 
         capa_satelit = pdk.Layer(
             "TileLayer",
