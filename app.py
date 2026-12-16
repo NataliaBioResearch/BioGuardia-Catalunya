@@ -616,8 +616,8 @@ with tab2:
                 "📅 Rang de dates (UTC):",
                 value=(data_min_def, data_max_def),
                 min_value=data_min_def,
-                max_value=data_max_def
-                format="DD/MM/YYYY"
+                max_value=data_max_def,
+                format="DD/MM/YYYY",
             )
         with col_t2:
             epoques_sel = st.multiselect(
