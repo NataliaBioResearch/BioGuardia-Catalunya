@@ -146,6 +146,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     estat_sanitari = deteccio.get("estat_sanitari", "✅ Sa / Normal")
     individu_id = deteccio.get("individu_id") or "Sense ID"
     freq_khz = deteccio.get("freq_khz") or "N/D"
+    trets_bio = deteccio.get("trets_biologics") or "Condició òptima | Sense interacció"
     notes = deteccio.get("notes", "")
     fotograma = deteccio.get("fotograma", "")
     es_persona = bool(deteccio.get("persona_detectada", False))
@@ -171,7 +172,17 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     else:
         lat_final, lon_final = None, None
 
-    entorn_osm = analitzar_entorn_osm(lat_final, lon_final, mode_online=mode_online)
+    altitud_m, entorn_osm = obtenir_altitud_i_habitat(lat_final, lon_final, mode_online=mode_online)
+
+    clau_terreny = f"{round(lat_final, 4)}_{round(lon_final, 4)}_{data_utc}" if (lat_final is not None and lon_final is not None) else None
+    if clau_terreny:
+        if "cache_terreny" not in st.session_state:
+            st.session_state.cache_terreny = {}
+        if clau_terreny not in st.session_state.cache_terreny:
+            st.session_state.cache_terreny[clau_terreny] = analitzar_terreny_satelit(lat_final, lon_final, data_utc_str=data_utc, mode_online=mode_online)
+        estat_terreny_sat, _ = st.session_state.cache_terreny[clau_terreny]
+    else:
+        estat_terreny_sat = "⚪ Sense coordenades per a satèl·lit"
 
     mes_captura = int(data_utc.split("-")[1]) if "-" in str(data_utc) else None
     cataleg_local = descobrir_biodiversitat_local(lat_final or 41.8, lon_final or 1.5, mode_online=mode_online)
@@ -183,7 +194,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
 
     grup_tax, estat_uicn = obtenir_info_taxon_uicn(nom_cien, mode_online=mode_online)
 
-    es_audio = "Ecosó" in sensor_etiqueta or "Ultrasons" in sensor_etiqueta or "Hidròfon" in sensor_etiqueta or "Radiofreqüència" in sensor_etiqueta or ("acústica" in notes.lower() and "visual" not in notes.lower())
+    es_audio = any(k in sensor_etiqueta for k in ("Ecosó", "Ultrasons", "Hidròfon", "Radiofreqüència")) or ("acústica" in notes.lower() and "visual" not in notes.lower())
     qualitat = avaluar_qualitat_prova(
         conf,
         te_data=(data_utc != "Sense data"),
@@ -212,6 +223,10 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
         lluna_pct = "N/D"
         franja_llum = deteccio.get("franja_llum") or "Sense dades horàries"
 
+    qualitat_aire, estat_aire = obtenir_qualitat_aire_utc(lat_final, lon_final, data_utc_str=data_utc, hora_utc_str=hora_utc, mode_online=mode_online)
+    agents_ext, sol_rad = avaluar_agents_externs_i_aire(lat_final, lon_final, notes_ia=notes, data_utc_str=data_utc, hora_utc_str=hora_utc, mode_online=mode_online)
+    pressions_reg, llindar_amb = avaluar_pressions_i_llindars(nom_cien, grup_tax, entorn_osm, data_utc, temp, hum, estat_uicn, estat_aire)
+
     fila = pd.DataFrame([{
         "fotograma": fotograma,
         "validacio": "⏳ Pendent",
@@ -220,7 +235,9 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
         "estacio": nom_estacio_final,
         "lat": round(lat_final, 5) if lat_final is not None else "N/D",
         "lon": round(lon_final, 5) if lon_final is not None else "N/D",
+        "altitud_m": altitud_m,
         "entorn_osm": entorn_osm,
+        "estat_terreny_sat": estat_terreny_sat,
         "data_utc": data_utc,
         "hora_utc": hora_utc,
         "especie": nom_comu,
@@ -230,6 +247,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
         "estat_uicn": estat_uicn,
         "individu_id": individu_id,
         "freq_khz": freq_khz,
+        "trets_biologics": trets_bio,
         "accio": accio,
         "agrupacio": agrupacio,
         "edat_sexe": edat_sexe,
@@ -246,6 +264,11 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
         "pressio_hpa": pressio,
         "fenomen_meteo": fenomen_m,
         "lluna_%": lluna_pct,
+        "qualitat_aire": qualitat_aire,
+        "sol_radiacio": sol_rad,
+        "agents_externs": agents_ext,
+        "pressions_regulacio": pressions_reg,
+        "llindar_ambiental": llindar_amb,
         "notes": notes
     }])
 
