@@ -1642,3 +1642,75 @@ def avaluar_emergencia_sanitaria_i_risc(df):
                 especies_critiques.append(nom_cien)
 
     return pd.DataFrame(punts_risc), alertes_brot, list(set(especies_critiques))
+
+def homogeneitzar_i_enriquir_csv_extern(df_extern, columnes_desti, mode_online=True, max_files_enriquir=50):
+    """Mapeja columnes d'arxius externs (GBIF, iNat, Excel propi) i els enriqueix amb clima, aire, altitud i taxonomia."""
+    if df_extern is None or df_extern.empty:
+        return pd.DataFrame(columns=columnes_desti)
+
+    # 1. Diccionari d'equivalències habituals (Darwin Core, iNaturalist, Excel en català/castellà/anglès)
+    mapa_cols = {
+        "scientificName": "nom_cientific", "species": "nom_cientific", "nom_cientific": "nom_cientific",
+        "vernacularName": "especie", "common_name": "especie", "especie": "especie",
+        "decimalLatitude": "lat", "latitude": "lat", "latitud": "lat", "lat": "lat",
+        "decimalLongitude": "lon", "longitude": "lon", "longitud": "lon", "lon": "lon",
+        "eventDate": "data_utc", "observed_on": "data_utc", "data": "data_utc", "data_utc": "data_utc",
+        "eventTime": "hora_utc", "hora": "hora_utc", "hora_utc": "hora_utc",
+        "locality": "estacio", "place_guess": "estacio", "estacio": "estacio", "ubicacio": "estacio",
+        "individualCount": "agrupacio", "organismID": "individu_id", "occurrenceRemarks": "notes"
+    }
+
+    df_norm = pd.DataFrame()
+    for col_orig in df_extern.columns:
+        col_neta = str(col_orig).strip()
+        if col_neta in mapa_cols:
+            df_norm[mapa_cols[col_neta]] = df_extern[col_orig]
+        elif col_neta in columnes_desti:
+            df_norm[col_neta] = df_extern[col_orig]
+
+    # 2. Completar columnes mancants amb valors per defecte
+    for col in columnes_desti:
+        if col not in df_norm.columns:
+            df_norm[col] = "N/D"
+
+    df_norm["validacio"] = df_norm["validacio"].replace("N/D", "✅ Validat (Importat)")
+    df_norm["visibilitat"] = df_norm["visibilitat"].replace("N/D", "🌐 Compartit (Xarxa Comuna)")
+    df_norm["sensor"] = df_norm["sensor"].replace("N/D", "📥 Dataset Extern Enriquit")
+    df_norm["data_utc"] = df_norm["data_utc"].astype(str).str[:10]
+    df_norm["hora_utc"] = df_norm["hora_utc"].replace("N/D", "12:00").astype(str).str[:5]
+
+    # 3. Enriquiment automàtic en línia (clima, qualitat de l'aire, altitud, UICN i català)
+    if mode_online:
+        for idx, row in df_norm.head(max_files_enriquir).iterrows():
+            nom_cien = str(row.get("nom_cientific", "Indeterminat"))
+            df_norm.at[idx, "especie"] = normalitzar_nom_catala(str(row.get("especie", nom_cien)), nom_cien)
+            _, uicn = obtenir_info_taxon_uicn(nom_cien, mode_online=True)
+            df_norm.at[idx, "estat_uicn"] = uicn
+
+            try:
+                lat_v, lon_v = float(row["lat"]), float(row["lon"])
+                data_v, hora_v = str(row["data_utc"]), str(row["hora_utc"])
+                alt_s, hab_s = obtenir_altitud_i_habitat(lat_v, lon_v, mode_online=True)
+                df_norm.at[idx, "altitud_m"] = alt_s
+                df_norm.at[idx, "entorn_osm"] = hab_s
+
+                if "-" in data_v and ":" in hora_v:
+                    h_num = int(hora_v.split(":")[0])
+                    df_m, _ = obtenir_meteo_horaria(lat_v, lon_v, data_utc_str=data_v, mode_online=True)
+                    if df_m is not None and h_num in df_m.index:
+                        m = df_m.loc[h_num]
+                        df_norm.at[idx, "temp_c"] = m["temperature_2m"]
+                        df_norm.at[idx, "humitat_%"] = m["relative_humidity_2m"]
+                        df_norm.at[idx, "pluja_mm"] = m["precipitation"]
+                        df_norm.at[idx, "vent_kmh"] = m["wind_speed_10m"]
+                        df_norm.at[idx, "pressio_hpa"] = m.get("surface_pressure", "N/D")
+                        df_norm.at[idx, "fenomen_meteo"] = interpretar_codi_wmo(m.get("weather_code"), m.get("visibility"))
+
+                    q_aire, e_aire = obtenir_qualitat_aire_utc(lat_v, lon_v, data_utc_str=data_v, hora_utc_str=hora_v, mode_online=True)
+                    df_norm.at[idx, "qualitat_aire"] = q_aire
+                    _, llindar = avaluar_pressions_i_llindars(nom_cien, "", hab_s, data_v, df_norm.at[idx, "temp_c"], df_norm.at[idx, "humitat_%"], uicn, e_aire)
+                    df_norm.at[idx, "llindar_ambiental"] = llindar
+            except Exception:
+                continue
+
+    return df_norm[columnes_desti]
