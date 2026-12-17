@@ -1273,9 +1273,49 @@ def obtenir_altitud_i_habitat(lat, lon, mode_online=True):
         return altitud_str, "⚪ Hàbitat no verificat"
 
 def obtenir_qualitat_aire_utc(lat, lon, data_utc_str=None, hora_utc_str=None, mode_online=True):
-    """Obté partícules en suspensió (PM2.5, PM10), NO2 i índex EAQI via Open-Meteo Air Quality."""
+    """Obté partícules en suspensió (PM2.5, PM10), NO2, pols sahariana i pol·len via Open-Meteo Air Quality."""
     if not mode_online or lat is None or lon is None or not data_utc_str or data_utc_str == "Sense data":
         return "N/D", "⚪ Sense dades aire"
+    try:
+        hora_num = int(str(hora_utc_str).split(":")[0]) if hora_utc_str and ":" in str(hora_utc_str) else 12
+        url = crear_url("air-quality-api", "open-meteo.com", "/v1/air-quality")
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "pm10,pm2_5,nitrogen_dioxide,european_aqi,dust,grass_pollen,olive_pollen",
+            "start_date": data_utc_str,
+            "end_date": data_utc_str,
+            "timezone": "UTC"
+        }
+        res = requests.get(url, params=params, timeout=6).json()
+        hourly = res.get("hourly", dict())
+        if hourly and "pm2_5" in hourly and len(hourly["pm2_5"]) > hora_num:
+            pm25 = hourly["pm2_5"][hora_num]
+            pm10 = hourly["pm10"][hora_num]
+            no2 = hourly["nitrogen_dioxide"][hora_num]
+            eaqi = hourly["european_aqi"][hora_num]
+
+            extres = []
+            dust_list = hourly.get("dust", [])
+            dust_val = dust_list[hora_num] if len(dust_list) > hora_num else None
+            if dust_val is not None and dust_val >= 20:
+                extres.append(f"Pols sahariana: {round(dust_val)} µg/m³")
+
+            gram_list = hourly.get("grass_pollen", [])
+            oliv_list = hourly.get("olive_pollen", [])
+            pol_gram = gram_list[hora_num] if len(gram_list) > hora_num else None
+            pol_oliv = oliv_list[hora_num] if len(oliv_list) > hora_num else None
+            if (pol_gram is not None and pol_gram >= 10) or (pol_oliv is not None and pol_oliv >= 10):
+                extres.append(f"Pol·len actiu (Gram:{pol_gram or 0}/Oliv:{pol_oliv or 0} gr/m³)")
+
+            sufix = f" | {' | '.join(extres)}" if extres else ""
+            resum = f"PM2.5: {pm25} µg/m³ | PM10: {pm10} µg/m³ | NO2: {no2} µg/m³ (EAQI: {eaqi}){sufix}"
+            supera = (pm25 is not None and pm25 > 15) or (pm10 is not None and pm10 > 45) or (no2 is not None and no2 > 25)
+            estat_aire = "🔴 Supera llindar OMS" if supera else "🟢 Qualitat bona"
+            return resum, estat_aire
+    except Exception:
+        pass
+    return "N/D", "⚪ Sense dades aire"
     try:
         hora_num = int(str(hora_utc_str).split(":")[0]) if hora_utc_str and ":" in str(hora_utc_str) else 12
         url = crear_url("air-quality-api", "open-meteo.com", "/v1/air-quality")
