@@ -738,7 +738,7 @@ elif st.session_state.seccio_activa == "analisi":
             data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
             data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
 
-            col_t1, col_t2, col_t3, col_t4 = st.columns([1.1, 1, 1, 1.5])
+            col_t1, col_t2, col_t3 = st.columns(3)
             periode_rapid = col_t1.selectbox(
                 "Període temporal",
                 options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"]
@@ -759,25 +759,24 @@ elif st.session_state.seccio_activa == "analisi":
                 value=d_ini_val,
                 min_value=data_min_def,
                 max_value=data_max_def,
-                format="DD/MM/YYYY",
-                disabled=(periode_rapid != "✏️ Dates personalitzades")
+                format="DD/MM/YYYY"
             )
             data_fi = col_t3.date_input(
                 "Fins a",
                 value=d_fi_val,
                 min_value=data_min_def,
                 max_value=data_max_def,
-                format="DD/MM/YYYY",
-                disabled=(periode_rapid != "✏️ Dates personalitzades")
+                format="DD/MM/YYYY"
             )
-            epoques_sel = col_t4.multiselect(
+
+            col_e1, col_e2 = st.columns([1.4, 1])
+            epoques_sel = col_e1.multiselect(
                 "Època de l'any",
                 options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
                 default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
             )
-
-            dates_events_txt = st.text_input(
-                "Dates d'esdeveniments humans locals (opcional, format YYYY-MM-DD separats per comes)",
+            dates_events_txt = col_e2.text_input(
+                "Dates d'esdeveniments humans locals (opcional)",
                 placeholder="Ex: 2026-04-30"
             )
 
@@ -810,7 +809,8 @@ elif st.session_state.seccio_activa == "analisi":
         df_filtrat = df_filtrat[mask_data]
 
         if epoques_sel and "estacio_any" in df_filtrat.columns:
-            df_filtrat = df_filtrat[df_filtrat["estacio_any"].isin(epoques_sel) | (df_filtrat["estacio_any"] == "Desconeguda")]
+            noms_epoques = [e.split(" ")[-1] for e in epoques_sel]
+            df_filtrat = df_filtrat[df_filtrat["estacio_any"].astype(str).str.contains("|".join(noms_epoques), na=False)]
 
         if perfil_seleccio == "Totes (excepte domèstiques)":
             df_filtrat = df_filtrat[~df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
