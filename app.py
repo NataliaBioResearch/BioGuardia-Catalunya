@@ -366,7 +366,7 @@ if "sense_ubicacio_pendent" not in st.session_state:
 nav1, nav2, nav3 = st.columns(3)
 with nav1:
     if st.button(
-        "📥 **1. ENTRADA DE DADES**\n\nPuja vídeos, fotos, àudios o taules (CSV/Excel). Detecta sol l'espècie, el lloc i el clima.",
+        " **1. ENTRADA DE DADES**\n\nPuja vídeos, fotos, àudios o taules (CSV/Excel). Detecta sol l'espècie, el lloc i el clima.",
         use_container_width=True,
         type="primary" if st.session_state.seccio_activa == "entrada" else "secondary",
         key="nav_btn_1"
@@ -376,7 +376,7 @@ with nav1:
 
 with nav2:
     if st.button(
-        "📊 **2. ANÀLISI I RESULTATS**\n\nExplora el mapa de risc, alertes sanitàries (OpenAlex), índexs RAI/Shannon i exporta.",
+        " **2. ANÀLISI I RESULTATS**\n\nExplora el mapa de risc, alertes sanitàries (OpenAlex), índexs RAI/Shannon i exporta.",
         use_container_width=True,
         type="primary" if st.session_state.seccio_activa == "analisi" else "secondary",
         key="nav_btn_2"
@@ -386,7 +386,7 @@ with nav2:
 
 with nav3:
     if st.button(
-        "🧪 **3. AVALUACIÓ CIENTÍFICA ML**\n\nConsulta la comparativa entre la IA multimodal i els models locals (baselines).",
+        " **3. AVALUACIÓ CIENTÍFICA ML**\n\nConsulta la comparativa entre la IA multimodal i els models locals (baselines).",
         use_container_width=True,
         type="primary" if st.session_state.seccio_activa == "avaluacio" else "secondary",
         key="nav_btn_3"
