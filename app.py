@@ -1,6 +1,7 @@
 import io
 import os
 import math
+import base64
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
@@ -46,7 +47,9 @@ from core.connectors import (
     homogeneitzar_i_enriquir_csv_extern
 )
 
-st.set_page_config(page_title="BioGuardia Catalunya", page_icon="assets/logo_bioguardia.png", layout="wide", initial_sidebar_state="collapsed")
+ruta_logo = "assets/189979175.png" if os.path.exists("assets/189979175.png") else ("189979175.png" if os.path.exists("189979175.png") else "🌿")
+
+st.set_page_config(page_title="BioGuardia Catalunya", page_icon=ruta_logo, layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
@@ -64,7 +67,6 @@ st.markdown("""
     .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
     .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
 
-    /* Targetes-botó de navegació principal */
     div[data-testid="stColumn"] div.stButton > button {
         height: auto;
         min-height: 115px;
@@ -93,12 +95,15 @@ st.markdown("""
         border-top: 5px solid #064e3b;
         color: #064e3b;
     }
-
     div[data-testid="stColumn"] div.stButton > button p {
         white-space: normal !important;
         text-align: left !important;
         line-height: 1.45 !important;
         margin: 0 !important;
+    }
+    div[data-testid="stColumn"] div.stButton > button p:first-child {
+        margin-bottom: 6px !important;
+        font-size: 0.98rem !important;
     }
 
     div[data-testid="stMetric"] {
@@ -117,9 +122,11 @@ st.markdown("""
         border-radius: 12px;
     }
 </style>
+""", unsafe_allow_html=True)
+
 logo_html = ""
-if os.path.exists("assets/logo_bioguardia.png"):
-    with open("assets/logo_bioguardia.png", "rb") as f_logo:
+if ruta_logo != "🌿" and os.path.exists(ruta_logo):
+    with open(ruta_logo, "rb") as f_logo:
         b64_logo = base64.b64encode(f_logo.read()).decode("utf-8")
     logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width:76px; height:76px; border-radius:50%; background:#ffffff; padding:4px; box-shadow:0 4px 10px rgba(0,0,0,0.18); flex-shrink:0;">'
 
@@ -134,6 +141,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 os.makedirs("data/registre_global", exist_ok=True)
+
 RUTA_LOCAL = "data/registre_global/registre_global_catalunya.csv"
 
 COLUMNES = [
