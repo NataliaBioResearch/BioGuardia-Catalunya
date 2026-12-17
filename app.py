@@ -641,7 +641,7 @@ if st.session_state.seccio_activa == "entrada":
 
     if lat is not None and lon is not None:
         st.divider()
-        st.subheader(f"🗺️ Mapa Satèl·lit...") \(\rightarrow \) titol_amb_icona("mapa", f"Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
+        titol_amb_icona("mapa", f"Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
         df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
         url_sat = (
@@ -694,7 +694,7 @@ if st.session_state.seccio_activa == "entrada":
         st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
 
 elif st.session_state.seccio_activa == "analisi":
-    st.subheader("📊 Xarxa Col·laborativa...") \(\rightarrow \) titol_amb_icona("grafica", "Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
+    titol_amb_icona("grafica", "Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
     if "registres_privats" in st.session_state and not st.session_state.registres_privats.empty:
         df_g = pd.concat([df_g, st.session_state.registres_privats], ignore_index=True)
@@ -761,7 +761,7 @@ elif st.session_state.seccio_activa == "analisi":
         data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
 
         with st.container(border=True):
-            st.markdown("#### 🔍 Filtre Temporal i Estacional") \(\rightarrow \) titol_amb_icona("filtre", "Filtre Temporal i Estacional", "h4")
+            titol_amb_icona("filtre", "Filtre Temporal i Estacional", "h4")
             periode_rapid = st.radio(
                 "Selecció ràpida de període:",
                 options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"],
@@ -896,7 +896,7 @@ elif st.session_state.seccio_activa == "analisi":
                     st.write(f"**Total recaptures de `{ind_sel}`:** {len(df_ind)} registre(s) en {df_ind['estacio'].nunique()} estació(ns).")
                     st.dataframe(df_ind[["data_utc", "hora_utc", "estacio", "especie", "freq_khz", "trets_biologics", "accio", "estat_sanitari", "notes"]], hide_index=True, use_container_width=True)
 
-            st.markdown("#### 🧬 Evolució Poblacional...") \(\rightarrow \) titol_amb_icona("adn", "Evolució Poblacional, Estructura d'Edats i Canvis de Comunitat", "h4")
+            titol_amb_icona("adn", "Evolució Poblacional, Estructura d'Edats i Canvis de Comunitat", "h4")
             evo = analitzar_evolucio_i_canvis(df_filtrat)
 
             col_e1, col_e2 = st.columns(2)
@@ -923,7 +923,7 @@ elif st.session_state.seccio_activa == "analisi":
             )
 
             st.divider()
-            st.markdown("#### 🌦️ Anàlisi Bioclimàtica...") \(\rightarrow \) titol_amb_icona("clima", "Anàlisi Bioclimàtica (Temperatura, Pressió, Humitat, Vent i Boira)", "h4")
+            titol_amb_icona("clima", "Anàlisi Bioclimàtica (Temperatura, Pressió, Humitat, Vent i Boira)", "h4")
             df_meteo_valid = df_filtrat[df_filtrat["temp_c"] != "N/D"].copy()
             if df_meteo_valid.empty:
                 st.info("Encara no hi ha registres amb dades meteorològiques per generar les corbes bioclimàtiques.")
@@ -969,7 +969,7 @@ elif st.session_state.seccio_activa == "analisi":
                     st.bar_chart(df_meteo_valid["fenomen_meteo"].value_counts())
 
             st.divider()
-            st.markdown("#### 🔮 Simulador Predictiu...") \(\rightarrow \) titol_amb_icona("radar", "Simulador Predictiu i Calendari Setmanal", "h4")
+            titol_amb_icona("radar", "Simulador Predictiu i Calendari Setmanal", "h4")
             col_p1, col_p2, col_p3 = st.columns(3)
             with col_p1:
                 st.markdown("**🕒 Zones Horàries per Espècie (UTC)**")
@@ -1058,7 +1058,7 @@ elif st.session_state.seccio_activa == "analisi":
                     df_export.loc[mask_sensible, "lon"] = pd.to_numeric(df_export.loc[mask_sensible, "lon"], errors="coerce").round(2)
 
             st.divider()
-            st.markdown("#### 📤 Exportació de Dades...") \(\rightarrow \) titol_amb_icona("export", "Exportació de Dades, Estàndard GBIF i Dossier Científic", "h4")
+            titol_amb_icona("export", "Exportació de Dades, Estàndard GBIF i Dossier Científic", "h4")
             col_d1, col_d2, col_d3, col_d4, col_d5 = st.columns(5)
             with col_d1:
                 csv_desc = df_export.to_csv(index=False).encode("utf-8")
@@ -1133,7 +1133,7 @@ elif st.session_state.seccio_activa == "analisi":
                 )
 
 elif st.session_state.seccio_activa == "avaluacio":
-    st.subheader("🧪 Avaluació Experimental de Models...") \(\rightarrow \) titol_amb_icona("xip", "Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
+    titol_amb_icona("xip", "Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
     st.write("Aquesta secció permet validar el rendiment del sistema sobre un conjunt de prova etiquetat (*Ground Truth*) per al Report científic.")
 
     df_eval = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
@@ -1149,7 +1149,7 @@ elif st.session_state.seccio_activa == "avaluacio":
         c3.metric("Falsos Positius / Descartats", (validats["validacio"] == "❌ Descartat").sum())
 
         st.divider()
-        st.markdown("#### ⚖️ Matriu de Comparativa d'Arquitectures") \(\rightarrow \) titol_amb_icona("balanca", "Matriu de Comparativa d'Arquitectures", "h4")
+        titol_amb_icona("balanca", "Matriu de Comparativa d'Arquitectures", "h4")
         taula_comp = pd.DataFrame({
             "Dimensió Avaluada": [
                 "Arquitectura Xarxa Neuronal",
