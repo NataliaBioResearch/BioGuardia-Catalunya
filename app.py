@@ -590,16 +590,16 @@ if st.session_state.seccio_activa == "entrada":
         df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
         url_sat = (
-    "https://" + "arcgisonline.com"
-    + "World_Imagery/MapServer/tile/{z}/{y}/{x}"
-)
+            "https://server." + "arcgisonline.com"
+            + "/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+        )
         capa_satelit = pdk.Layer(
-    "TileLayer",
-    data=url_sat,
-    min_zoom=0,
-    max_zoom=19,
-    tile_size=256
-)
+            "TileLayer",
+            data=url_sat,
+            min_zoom=0,
+            max_zoom=19,
+            tile_size=256
+        )
 
         capa_punts = pdk.Layer(
             "ScatterplotLayer",
