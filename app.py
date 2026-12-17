@@ -46,7 +46,7 @@ from core.connectors import (
     homogeneitzar_i_enriquir_csv_extern
 )
 
-st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="BioGuardia Catalunya", page_icon="assets/logo_bioguardia.png", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
@@ -117,9 +117,19 @@ st.markdown("""
         border-radius: 12px;
     }
 </style>
-<div class="hero-box">
-    <h1>🌿 BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat</h1>
-    <p>Anàlisi multimodal (Visió Òptica, IR i Tèrmica, Bioacústica terrestre i submarina, Ultrasons, eDNA i Telemetria), Satèl·lit, UTC i Darwin Core.</p>
+logo_html = ""
+if os.path.exists("assets/logo_bioguardia.png"):
+    with open("assets/logo_bioguardia.png", "rb") as f_logo:
+        b64_logo = base64.b64encode(f_logo.read()).decode("utf-8")
+    logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width:76px; height:76px; border-radius:50%; background:#ffffff; padding:4px; box-shadow:0 4px 10px rgba(0,0,0,0.18); flex-shrink:0;">'
+
+st.markdown(f"""
+<div class="hero-box" style="display:flex; align-items:center; gap:18px;">
+    {logo_html}
+    <div>
+        <h1>BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat</h1>
+        <p>Anàlisi multimodal (Visió Òptica, IR i Tèrmica, Bioacústica terrestre i submarina, Ultrasons, eDNA i Telemetria), Satèl·lit, UTC i Darwin Core.</p>
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
