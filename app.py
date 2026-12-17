@@ -587,7 +587,7 @@ if st.session_state.seccio_activa == "entrada":
 
         capa_satelit = pdk.Layer(
             "TileLayer",
-            data="https://" + "https://arcgisonline.com{z}/{y}/{x}",
+            data="https://arcgisonline.com{z}/{y}/{x}",
             min_zoom=0,
             max_zoom=19,
             tile_size=256
