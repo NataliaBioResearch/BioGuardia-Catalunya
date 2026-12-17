@@ -51,6 +51,23 @@ ruta_logo = "assets/logo_bioguardia.png" if os.path.exists("assets/logo_bioguard
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon=ruta_logo, layout="wide", initial_sidebar_state="collapsed")
 
+svg_ns = "http://www." + "w3.org" + "/2000/svg"
+
+def titol_amb_icona(nom_icona, text, nivell="h3"):
+    paths = {
+        "mapa": "<polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/>",
+        "grafica": "<line x1='18' y1='20' x2='18' y2='10'/><line x1='12' y1='20' x2='12' y2='4'/><line x1='6' y1='20' x2='6' y2='14'/>",
+        "xip": "<rect x='4' y='4' width='16' height='16' rx='2'/><rect x='9' y='9' width='6' height='6'/><path d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/>",
+        "filtre": "<polygon points='22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'/>",
+        "adn": "<path d='M2 15c6.667-6 13.333 0 20-6'/><path d='M9 22c1.798-1.998 2.518-3.995 2.807-5.993'/><path d='M15 2c-1.798 1.998-2.518 3.995-2.807 5.993'/>",
+        "clima": "<path d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/>",
+        "radar": "<circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/>",
+        "export": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/>",
+        "balanca": "<path d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/><path d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/><path d='M7 21h10'/><path d='M12 3v18'/><path d='M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/>"
+    }
+    svg = f"<svg xmlns='{svg_ns}' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#0f766e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='flex-shrink:0;'>{paths.get(nom_icona, '')}</svg>"
+    st.markdown(f"<{nivell} style='display:flex; align-items:center; gap:10px; color:#064e3b; margin-top:0.5rem;'>{svg}<span>{text}</span></{nivell}>", unsafe_allow_html=True)
+
 st.markdown("""
 <style>
     .stApp { background-color: #f8fafc; }
