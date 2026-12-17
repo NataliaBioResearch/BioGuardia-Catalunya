@@ -86,7 +86,8 @@ def obtenir_paquet_ambiental_complet(lat, lon, data_str, hora_str="12:00", cache
         hora_num = int(str(hora_str).split(":")[0]) if ":" in str(hora_str) else 12
         hora_num = max(0, min(23, hora_num))
 
-        url_arch = "https://archive-api." + "https://open-meteo.com"
+        url_arch = crear_url("archive-api", "open-meteo.com", "/v1/archive")
+
         r = requests.get(
             url_arch,
             params={
@@ -133,7 +134,8 @@ def obtenir_paquet_ambiental_complet(lat, lon, data_str, hora_str="12:00", cache
             if sm is not None or rad is not None:
                 dades_res["sol_radiacio"] = f"Humitat sòl: {sm} m³/m³ | Radiació: {rad} W/m²"
 
-        url_aq = "https://air-quality-api." + "https://open-meteo.com"
+        url_aq = crear_url("air-quality-api", "open-meteo.com", "/v1/air-quality")
+
         raq = requests.get(
             url_aq,
             params={
