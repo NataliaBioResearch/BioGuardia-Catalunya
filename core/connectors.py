@@ -1278,7 +1278,7 @@ def obtenir_qualitat_aire_utc(lat, lon, data_utc_str=None, hora_utc_str=None, mo
         return "N/D", "⚪ Sense dades aire"
     try:
         hora_num = int(str(hora_utc_str).split(":")[0]) if hora_utc_str and ":" in str(hora_utc_str) else 12
-        url = "https://open-meteo.com"
+        url = "https://" + "https://open-meteo.com" + "/v1/air-quality"
         params = {
             "latitude": lat,
             "longitude": lon,
