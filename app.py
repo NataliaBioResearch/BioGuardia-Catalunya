@@ -763,7 +763,7 @@ elif st.session_state.seccio_activa == "analisi":
         data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
 
         with st.container(border=True):
-            st.markdown("#### 🔍 Filtre Temporal i Estacional")
+            st.markdown("#### 🔍 Filtre Temporal i Estacional") \(\rightarrow \) titol_amb_icona("filtre", "Filtre Temporal i Estacional", "h4")
             periode_rapid = st.radio(
                 "Selecció ràpida de període:",
                 options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"],
