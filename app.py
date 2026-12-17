@@ -53,6 +53,121 @@ st.set_page_config(page_title="BioGuardia Catalunya", page_icon=ruta_logo, layou
 
 svg_ns = "http://www." + "w3.org" + "/2000/svg"
 
+st.markdown(f"""
+<style>
+    .stApp {{ background-color: #f8fafc; }}
+    section[data-testid="stSidebar"] {{ display: none; }}
+
+    .hero-box {{
+        background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
+        padding: 1.4rem 1.8rem;
+        border-radius: 14px;
+        color: white;
+        margin-bottom: 1.2rem;
+        box-shadow: 0 8px 20px rgba(6, 78, 59, 0.16);
+    }}
+    .hero-box h1 {{ color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }}
+    .hero-box p {{ color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }}
+
+    div[data-testid="stColumn"] div.stButton > button {{
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        height: auto !important;
+        min-height: 120px !important;
+        padding: 15px 18px !important;
+        border-radius: 12px !important;
+        border: 1px solid #cbd5e1 !important;
+        border-top: 4px solid #0d9488 !important;
+        background-color: #ffffff !important;
+        color: #1e293b !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04) !important;
+    }}
+    div[data-testid="stColumn"] div.stButton > button:hover {{
+        background-color: #ecfdf5 !important;
+        border-color: #0d9488 !important;
+        transform: translateY(-2px);
+    }}
+    div[data-testid="stColumn"] div.stButton > button[kind="primary"] {{
+        background-color: #ecfdf5 !important;
+        border: 2px solid #0d9488 !important;
+        border-top: 5px solid #064e3b !important;
+        color: #064e3b !important;
+    }}
+    div[data-testid="stColumn"] div.stButton > button div[data-testid="stMarkdownContainer"] {{
+        width: 100% !important;
+        text-align: left !important;
+    }}
+    div[data-testid="stColumn"] div.stButton > button p {{
+        display: block !important;
+        white-space: normal !important;
+        text-align: left !important;
+        line-height: 1.45 !important;
+        margin: 0 !important;
+    }}
+    div[data-testid="stColumn"] div.stButton > button p:first-child {{
+        display: flex !important;
+        align-items: center !important;
+        gap: 10px !important;
+        margin-bottom: 8px !important;
+        font-size: 1.02rem !important;
+        color: #064e3b !important;
+    }}
+
+    /* Icones vectorials per a les 3 targetes-botó */
+    div[data-testid="stColumn"] div.stButton > button p:first-child::before {{
+        content: "";
+        display: inline-block;
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        border-radius: 8px;
+        background-color: #e6f4ef;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 17px 17px;
+    }}
+    div[data-testid="stColumn"]:nth-of-type(1) div.stButton > button p:first-child::before {{
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23064e3b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
+    }}
+    div[data-testid="stColumn"]:nth-of-type(2) div.stButton > button p:first-child::before {{
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23064e3b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
+    }}
+    div[data-testid="stColumn"]:nth-of-type(3) div.stButton > button p:first-child::before {{
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23064e3b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+    }}
+    div[data-testid="stColumn"] div.stButton > button[kind="primary"] p:first-child::before {{
+        background-color: #064e3b;
+    }}
+    div[data-testid="stColumn"]:nth-of-type(1) div.stButton > button[kind="primary"] p:first-child::before {{
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
+    }}
+    div[data-testid="stColumn"]:nth-of-type(2) div.stButton > button[kind="primary"] p:first-child::before {{
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
+    }}
+    div[data-testid="stColumn"]:nth-of-type(3) div.stButton > button[kind="primary"] p:first-child::before {{
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+    }}
+
+    div[data-testid="stMetric"] {{
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        padding: 14px 18px;
+        border-radius: 12px;
+        border-left: 5px solid #0d9488;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }}
+    div[data-testid="stMetricValue"] {{ color: #064e3b; font-weight: 700; }}
+
+    section[data-testid="stFileUploaderDropzone"] {{
+        background-color: #f0fdfa;
+        border: 2px dashed #0d9488;
+        border-radius: 12px;
+    }}
+</style>
+""", unsafe_allow_html=True)
+
 def titol_amb_icona(nom_icona, text, nivell="h3"):
     paths = {
         "mapa": "<polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/>",
@@ -67,184 +182,6 @@ def titol_amb_icona(nom_icona, text, nivell="h3"):
     }
     svg = f"<svg xmlns='{svg_ns}' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#0f766e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='flex-shrink:0;'>{paths.get(nom_icona, '')}</svg>"
     st.markdown(f"<{nivell} style='display:flex; align-items:center; gap:10px; color:#064e3b; margin-top:0.5rem;'>{svg}<span>{text}</span></{nivell}>", unsafe_allow_html=True)
-
-st.markdown("""
-<style>
-    .stApp { background-color: #f8fafc; }
-    section[data-testid="stSidebar"] { display: none; }
-
-    .hero-box {
-        background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
-        padding: 1.4rem 1.8rem;
-        border-radius: 14px;
-        color: white;
-        margin-bottom: 1.2rem;
-        box-shadow: 0 8px 20px rgba(6, 78, 59, 0.16);
-    }
-    .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
-    .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
-
-       div[data-testid="stColumn"] div.stButton > button {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: flex-start !important;
-        justify-content: flex-start !important;
-        height: auto !important;
-        min-height: 120px !important;
-        padding: 15px 18px !important;
-        border-radius: 12px !important;
-        border: 1px solid #cbd5e1 !important;
-        border-top: 4px solid #0d9488 !important;
-        background-color: #ffffff !important;
-        color: #1e293b !important;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.04) !important;
-    }
-    div[data-testid="stColumn"] div.stButton > button:hover {
-        background-color: #ecfdf5 !important;
-        border-color: #0d9488 !important;
-        transform: translateY(-2px);
-    }
-    div[data-testid="stColumn"] div.stButton > button[kind="primary"] {
-        background-color: #ecfdf5 !important;
-        border: 2px solid #0d9488 !important;
-        border-top: 5px solid #064e3b !important;
-        color: #064e3b !important;
-    }
-    div[data-testid="stColumn"] div.stButton > button div[data-testid="stMarkdownContainer"] {
-        width: 100% !important;
-        text-align: left !important;
-    }
-    div[data-testid="stColumn"] div.stButton > button p {
-        display: block !important;
-        white-space: normal !important;
-        text-align: left !important;
-        line-height: 1.45 !important;
-        margin: 0 !important;
-    }
-    div[data-testid="stColumn"] div.stButton > button p:first-child {
-        margin-bottom: 8px !important;
-        font-size: 1.02rem !important;
-        color: #064e3b !important;
-    }
-
-    div[data-testid="stMetric"] {
-        background-color: #ffffff;
-        border: 1px solid #e2e8f0;
-        padding: 14px 18px;
-        border-radius: 12px;
-        border-left: 5px solid #0d9488;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
-    }
-    div[data-testid="stMetricValue"] { color: #064e3b; font-weight: 700; }
-
-    section[data-testid="stFileUploaderDropzone"] {
-        background-color: #f0fdfa;
-        border: 2px dashed #0d9488;
-        border-radius: 12px;
-    }
-    /* Icones vectorials modernes per a les 3 targetes de navegació */
-div[role="radiogroup"] > label p:first-child {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-div[role="radiogroup"] > label p:first-child::before {
-    content: "";
-    display: inline-block;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    border-radius: 8px;
-    background-color: #e6f4ef;
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: 16px 16px;
-}
-
-/* 1. Entrada de dades (Icona núvol / pujada de sensors) */
-div[role="radiogroup"] > label:nth-of-type(1) p:first-child::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
-}
-
-/* 2. Anàlisi i resultats (Icona radar / mapa geoespacial) */
-div[role="radiogroup"] > label:nth-of-type(2) p:first-child::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
-}
-
-/* 3. Avaluació científica ML (Icona xarxa neuronal / nodes IA) */
-div[role="radiogroup"] > label:nth-of-type(3) p:first-child::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
-}
-
-/* Ressaltat quan la targeta està activa */
-div[role="radiogroup"] > label:has(input:checked) p:first-child::before {
-    background-color: #0f5c45;
-    filter: brightness(1.15);
-}
-div[role="radiogroup"] > label:nth-of-type(1):has(input:checked) p:first-child::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
-}
-div[role="radiogroup"] > label:nth-of-type(2):has(input:checked) p:first-child::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
-}
-div[role="radiogroup"] > label:nth-of-type(3):has(input:checked) p:first-child::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
-}
-# Defineix el namespace SVG de forma segura perquè mai no es talli:
-svg_ns = "http://www." + "w3.org" + "/2000/svg"
-
-css_icones_nav = f"""
-/* Icones vectorials modernes per a les 3 targetes de navegació */
-div[role="radiogroup"] > label p:first-child {{
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}}
-
-div[role="radiogroup"] > label p:first-child::before {{
-    content: "";
-    display: inline-block;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    border-radius: 8px;
-    background-color: #e6f4ef;
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: 16px 16px;
-}}
-
-/* 1. Entrada de dades (Pujada de sensors) */
-div[role="radiogroup"] > label:nth-of-type(1) p:first-child::before {{
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
-}}
-
-/* 2. Anàlisi i resultats (Mapa geoespacial) */
-div[role="radiogroup"] > label:nth-of-type(2) p:first-child::before {{
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
-}}
-
-/* 3. Avaluació científica ML (Xarxa neuronal / IA) */
-div[role="radiogroup"] > label:nth-of-type(3) p:first-child::before {{
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
-}}
-
-/* Ressaltat quan la targeta està activa */
-div[role="radiogroup"] > label:has(input:checked) p:first-child::before {{
-    background-color: #0f5c45;
-}}
-div[role="radiogroup"] > label:nth-of-type(1):has(input:checked) p:first-child::before {{
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
-}}
-div[role="radiogroup"] > label:nth-of-type(2):has(input:checked) p:first-child::before {{
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
-}}
-div[role="radiogroup"] > label:nth-of-type(3):has(input:checked) p:first-child::before {{
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
-}}
-"""
-st.markdown(f"<style>{css_icones_nav}</style>", unsafe_allow_html=True)
 </style>
 """, unsafe_allow_html=True)
 
