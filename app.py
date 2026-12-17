@@ -769,16 +769,12 @@ elif st.session_state.seccio_activa == "analisi":
                 format="DD/MM/YYYY"
             )
 
-            col_e1, col_e2 = st.columns([1.4, 1])
-            epoques_sel = col_e1.multiselect(
+            epoques_sel = st.multiselect(
                 "Època de l'any",
                 options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
                 default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
             )
-            dates_events_txt = col_e2.text_input(
-                "Dates d'esdeveniments humans locals (opcional)",
-                placeholder="Ex: 2026-04-30"
-            )
+
 
         FESTIUS_CAT = {
             "01-01", "01-06", "04-23", "05-01", "06-24",
