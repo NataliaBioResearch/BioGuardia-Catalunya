@@ -351,7 +351,7 @@ if __name__ == "__main__":
             df_total[col] = "N/D"
 
     df_total = df_total[COLUMNES].drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="first")
-    df_total = normalitzar_noms_existents_cat(df_total)
+    df_total["especie"] = df_total.apply(lambda r: NOMS_CATALANS.get(r["nom_cientific"], r["especie"]), axis=1)
     df_total = completar_dades_ambientals_pendents(df_total, max_consultes=150)
 
     if len(df_total) > MAX_REGISTRES_TOTAL:
