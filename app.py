@@ -780,17 +780,27 @@ elif st.session_state.seccio_activa == "analisi":
                 placeholder="Ex: 2026-04-30"
             )
 
-        llista_events = [d.strip() for d in dates_events_txt.split(",") if d.strip()]
+         FESTIUS_CAT = {
+            "01-01", "01-06", "04-23", "05-01", "06-24",
+            "08-15", "09-11", "10-12", "11-01", "12-06",
+            "12-08", "12-25", "12-26"
+        }
+
         dies_amb_humans = set(
             df_g[df_g["especie"].astype(str).str.contains("RGPD|Humà", na=False)]["data_utc"].tolist()
         )
 
         def avaluar_pressio_humana(row):
             dt = str(row["data_utc"])
-            if dt in llista_events:
-                return "🏃 Dia d'Esdeveniment Local"
+            mes_dia = dt[5:10] if len(dt) >= 10 else ""
+            agents = str(row.get("agents_externs", "")).lower()
+
+            if any(p in agents for p in ("dron", "helicòpter", "aeronau", "detonació", "maquinària")):
+                return "🚨 Pertorbació antròpica activa (Sensors/API)"
             if dt in dies_amb_humans and "Humà" not in str(row["especie"]):
-                return "🚶 Mateix dia que presència humana"
+                return "🚶 Alta freqüentació humana (Detecció càmera)"
+            if mes_dia in FESTIUS_CAT:
+                return "🎉 Dia Festiu a Catalunya (Alta pressió)"
             if row["tipus_dia"] == "Cap de setmana":
                 return "🗓️ Cap de setmana"
             return "🌲 Entre setmana (Baixa pressió)"
