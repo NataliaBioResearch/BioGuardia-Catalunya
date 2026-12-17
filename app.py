@@ -1075,7 +1075,7 @@ elif st.session_state.seccio_activa == "avaluacio":
 
     df_eval = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
     if df_eval.empty:
-        st.info("Processa alguns clips a la Pestanya 1 per activar les mètriques d'avaluació.")
+        st.info("Processa alguns clips a la secció 1. Entrada de Dades per activar les mètriques d'avaluació.")
     else:
         validats = df_eval[df_eval["validacio"].isin(["✅ Validat", "✏️ Corregit", "❌ Descartat"])]
         c1, c2, c3 = st.columns(3)
