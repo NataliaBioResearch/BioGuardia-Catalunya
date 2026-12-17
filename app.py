@@ -1135,7 +1135,7 @@ elif st.session_state.seccio_activa == "analisi":
                 )
 
 elif st.session_state.seccio_activa == "avaluacio":
-    st.subheader("🧪 Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
+    st.subheader("🧪 Avaluació Experimental de Models...") \(\rightarrow \) titol_amb_icona("xip", "Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
     st.write("Aquesta secció permet validar el rendiment del sistema sobre un conjunt de prova etiquetat (*Ground Truth*) per al Report científic.")
 
     df_eval = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
