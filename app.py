@@ -46,16 +46,16 @@ from core.connectors import (
     homogeneitzar_i_enriquir_csv_extern
 )
 
-st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide")
+st.set_page_config(page_title="BioGuardia Catalunya", page_icon="🌿", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #f8fafc;
-    }
+    .stApp { background-color: #f8fafc; }
+    section[data-testid="stSidebar"] { display: none; }
+
     .hero-box {
         background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
-        padding: 1.5rem 1.9rem;
+        padding: 1.4rem 1.8rem;
         border-radius: 14px;
         color: white;
         margin-bottom: 1.2rem;
@@ -64,34 +64,34 @@ st.markdown("""
     .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
     .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
 
-    section[data-testid="stSidebar"] {
-        background-color: #f1f5f9;
-        border-right: 1px solid #e2e8f0;
-    }
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] {
-        background-color: #ffffff;
-        border-radius: 10px;
+    /* Targetes-botó de navegació principal */
+    div[data-testid="stColumn"] div.stButton > button {
+        height: auto;
+        min-height: 115px;
+        white-space: pre-wrap;
+        text-align: left;
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding: 14px 16px;
+        border-radius: 12px;
         border: 1px solid #cbd5e1;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-
-    button[data-baseweb="tab"] {
+        border-top: 4px solid #0d9488;
         background-color: #ffffff;
-        border-radius: 8px 8px 0 0;
-        padding: 10px 18px;
-        font-weight: 600;
-        color: #475569;
-        border-bottom: 2px solid transparent;
-        transition: all 0.2s ease;
+        color: #1e293b;
+        font-weight: 400;
+        line-height: 1.4;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
     }
-    button[data-baseweb="tab"]:hover {
+    div[data-testid="stColumn"] div.stButton > button:hover {
         background-color: #ecfdf5;
+        border-color: #0d9488;
+        transform: translateY(-2px);
+    }
+    div[data-testid="stColumn"] div.stButton > button[kind="primary"] {
+        background-color: #ecfdf5;
+        border: 2px solid #0d9488;
+        border-top: 5px solid #064e3b;
         color: #064e3b;
-    }
-    button[data-baseweb="tab"][aria-selected="true"] {
-        background-color: #ecfdf5;
-        color: #064e3b !important;
-        border-bottom: 3px solid #0d9488 !important;
     }
 
     div[data-testid="stMetric"] {
@@ -101,54 +101,13 @@ st.markdown("""
         border-radius: 12px;
         border-left: 5px solid #0d9488;
         box-shadow: 0 2px 6px rgba(0,0,0,0.04);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
-    div[data-testid="stMetric"]:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 14px rgba(13, 148, 136, 0.12);
-    }
-    div[data-testid="stMetricValue"] {
-        color: #064e3b;
-        font-weight: 700;
-    }
-
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #ffffff;
-        border-radius: 12px;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
+    div[data-testid="stMetricValue"] { color: #064e3b; font-weight: 700; }
 
     section[data-testid="stFileUploaderDropzone"] {
         background-color: #f0fdfa;
         border: 2px dashed #0d9488;
         border-radius: 12px;
-        transition: background-color 0.2s ease;
-    }
-    section[data-testid="stFileUploaderDropzone"]:hover {
-        background-color: #ccfbf1;
-    }
-
-    div[data-testid="stExpander"] {
-        border-radius: 10px;
-        border: 1px solid #e2e8f0;
-        background-color: #ffffff;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.03);
-    }
-
-    div[data-testid="stAlert"] {
-        border-radius: 10px;
-        border-left-width: 5px;
-    }
-
-    div.stButton > button, div.stDownloadButton > button {
-        border-radius: 8px;
-        font-weight: 600;
-        transition: all 0.2s ease;
-    }
-    div.stButton > button:hover, div.stDownloadButton > button:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 10px rgba(0,0,0,0.08);
     }
 </style>
 <div class="hero-box">
