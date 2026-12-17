@@ -1428,7 +1428,7 @@ def avaluar_agents_externs_i_aire(lat, lon, notes_ia="", data_utc_str=None, hora
         return " | ".join(agents) if agents else "🟢 Sense pertorbacions aèries/externes", "N/D"
 
     try:
-        url_osm = "https://overpass-api.de"
+        url_osm = crear_url("overpass-api", "de", "/api/interpreter")
         consulta = f"""
         [out:json][timeout:6];
         (
@@ -1451,8 +1451,12 @@ def avaluar_agents_externs_i_aire(lat, lon, notes_ia="", data_utc_str=None, hora
     try:
         if data_utc_str == datetime.now(timezone.utc).strftime("%Y-%m-%d"):
             d = 0.09
-            url_sky = f"https://opensky-network.org{lat-d}&lomin={lon-d}&lamax={lat+d}&lomax={lon+d}"
-            r_sky = requests.get(url_sky, timeout=4)
+            url_sky = crear_url("opensky-network", "org", "/api/states/all")
+            r_sky = requests.get(
+                url_sky,
+                params={"lamin": lat - d, "lomin": lon - d, "lamax": lat + d, "lomax": lon + d},
+                timeout=4
+            )
             if r_sky.status_code == 200:
                 estats = r_sky.json().get("states") or list()
                 vols_baixos = [s for s in estats if s[7] is not None and float(s[7]) < 1500]
@@ -1465,8 +1469,9 @@ def avaluar_agents_externs_i_aire(lat, lon, notes_ia="", data_utc_str=None, hora
     try:
         if data_utc_str and data_utc_str != "Sense data":
             hora_num = int(str(hora_utc_str).split(":")[0]) if hora_utc_str and ":" in str(hora_utc_str) else 12
+            url_sol = crear_url("archive-api", "open-meteo.com", "/v1/archive")
             r_sol = requests.get(
-                "https://open-meteo.com",
+                url_sol,
                 params={
                     "latitude": lat, "longitude": lon,
                     "start_date": data_utc_str, "end_date": data_utc_str,
