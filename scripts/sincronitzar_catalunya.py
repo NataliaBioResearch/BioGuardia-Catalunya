@@ -83,7 +83,7 @@ def obtenir_paquet_ambiental_complet(lat, lon, data_str, hora_str="12:00", cache
         hora_num = int(str(hora_str).split(":")[0]) if ":" in str(hora_str) else 12
         hora_num = max(0, min(23, hora_num))
 
-        url_arch = "https://" + "open-meteo.com" + "/v1/archive"
+        url_arch = "https://archive-api." + "https://open-meteo.com"
         r = requests.get(
             url_arch,
             params={
