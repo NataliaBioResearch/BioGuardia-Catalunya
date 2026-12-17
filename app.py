@@ -357,7 +357,7 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
     agents_ext, sol_rad = avaluar_agents_externs_i_aire(lat_final, lon_final, notes_ia=notes, data_utc_str=data_utc, hora_utc_str=hora_utc, mode_online=mode_online)
     pressions_reg, llindar_amb = avaluar_pressions_i_llindars(nom_cien, grup_tax, entorn_osm, data_utc, temp, hum, estat_uicn, estat_aire)
 
-                excloses = {
+            excloses = {
                 "fotograma", "notes", "lat", "lon", "gbif_key",
                 "data_utc", "hora_utc", "data_dt"
             }
