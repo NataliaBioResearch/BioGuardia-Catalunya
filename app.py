@@ -47,7 +47,7 @@ from core.connectors import (
     homogeneitzar_i_enriquir_csv_extern
 )
 
-ruta_logo = "assets/189979175.png" if os.path.exists("assets/189979175.png") else ("189979175.png" if os.path.exists("189979175.png") else "🌿")
+ruta_logo = "assets/logo_bioguardia.png" if os.path.exists("assetslogo_bioguardia.png") else ("logo_bioguardia.png" if os.path.exists("logo_bioguardia.png") else "🌿")
 
 st.set_page_config(page_title="BioGuardia Catalunya", page_icon=ruta_logo, layout="wide", initial_sidebar_state="collapsed")
 
