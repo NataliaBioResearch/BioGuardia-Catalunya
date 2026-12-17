@@ -694,23 +694,10 @@ if st.session_state.seccio_activa == "entrada":
         st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
 
 elif st.session_state.seccio_activa == "analisi":
-    titol_amb_icona("grafica", "Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
+    titol_amb_icona("grafica", "Anàlisi Territorial, Ecològica i Exportació d'Informes")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
     if "registres_privats" in st.session_state and not st.session_state.registres_privats.empty:
         df_g = pd.concat([df_g, st.session_state.registres_privats], ignore_index=True)
-
-    if not df_g.empty:
-        alertes_globals = generar_alertes_avançades(df_g)
-        for tipus_alerta, msg_alerta in alertes_globals:
-            with st.expander(f"{msg_alerta} (Clica per desplegar registres vinculats)", expanded=False):
-                if "INVASORES" in msg_alerta:
-                    st.dataframe(df_g[df_g["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)].drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
-                elif "SANITARI" in msg_alerta or "EPIDEMIOLÒGICA" in msg_alerta:
-                    st.dataframe(df_g[df_g["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit", na=False)].drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
-                elif "UICN" in msg_alerta:
-                    st.dataframe(df_g[df_g["estat_uicn"].astype(str).str.contains("⚠️", na=False)].drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
-                else:
-                    st.dataframe(df_g.drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
 
     if df_g.empty:
         st.info("Encara no hi ha registres. Puja clips o taules a la secció 1. Entrada de Dades per començar.")
@@ -722,22 +709,77 @@ elif st.session_state.seccio_activa == "analisi":
         df_g["dia_setmana"] = [x[1] for x in info_temps]
         df_g["tipus_dia"] = [x[2] for x in info_temps]
 
-        col_f1, col_f2, col_f3, col_f4 = st.columns(4)
-        perfil_seleccio = col_f1.selectbox(
-            "🎯 Tipus d'espècies a analitzar",
-            options=[
-                "Totes (excepte domèstiques)",
-                "Totes (incloent-hi domèstiques)",
-                "🛡️ Protegides / Amenaçades (UICN)",
-                "🚨 Exòtiques / Invasores",
-                "🕊️ Migradores",
-                "🏠 Només Domèstiques / Assilvestrades",
-                "🐾 Una espècie en concret"
-            ]
-        )
-        filtre_estacio = col_f2.selectbox("📍 Estació", ["Totes"] + sorted(df_g["estacio"].dropna().unique().tolist()))
-        filtre_especie = col_f3.selectbox("🐾 Espècie concreta", ["Totes"] + sorted(df_g["especie"].dropna().unique().tolist()))
-        dates_events_txt = col_f4.text_input("📅 Esdeveniments humans (YYYY-MM-DD)", placeholder="2026-04-30")
+        # 1. PANELL ÚNIC I UNIFICAT DE FILTRES (Del genèric al detall)
+        with st.expander("Filtres d'Anàlisi (Àmbit, Espècies, Ubicació i Període)", expanded=True):
+            col_f1, col_f2, col_f3, col_f4 = st.columns(4)
+            filtre_origen = col_f1.selectbox(
+                "Àmbit de dades",
+                options=[
+                    "Totes les dades",
+                    "Només dades locals (Sessió/Camp)",
+                    "Només Xarxa Externa (iNaturalist)"
+                ]
+            )
+            perfil_seleccio = col_f2.selectbox(
+                "Tipus d'espècies",
+                options=[
+                    "Totes (excepte domèstiques)",
+                    "Totes (incloent-hi domèstiques)",
+                    "🛡️ Protegides / Amenaçades (UICN)",
+                    "🚨 Exòtiques / Invasores",
+                    "🕊️ Migradores",
+                    "🏠 Només Domèstiques / Assilvestrades"
+                ]
+            )
+            filtre_estacio = col_f3.selectbox("Estació", ["Totes"] + sorted(df_g["estacio"].dropna().unique().tolist()))
+            filtre_especie = col_f4.selectbox("Espècie concreta", ["Totes"] + sorted(df_g["especie"].dropna().unique().tolist()))
+
+            dates_disp = pd.to_datetime(df_g["data_utc"], errors="coerce").dropna()
+            data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
+            data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
+
+            col_t1, col_t2, col_t3, col_t4 = st.columns([1.1, 1, 1, 1.5])
+            periode_rapid = col_t1.selectbox(
+                "Període temporal",
+                options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"]
+            )
+
+            if periode_rapid == "📅 Any 2026":
+                d_ini_val = max(data_min_def, datetime(2026, 1, 1).date())
+                d_fi_val = data_max_def
+            elif periode_rapid == "🕒 Últims 30 dies":
+                d_ini_val = max(data_min_def, (pd.Timestamp(data_max_def) - pd.Timedelta(days=30)).date())
+                d_fi_val = data_max_def
+            else:
+                d_ini_val = data_min_def
+                d_fi_val = data_max_def
+
+            data_inici = col_t2.date_input(
+                "Des de",
+                value=d_ini_val,
+                min_value=data_min_def,
+                max_value=data_max_def,
+                format="DD/MM/YYYY",
+                disabled=(periode_rapid != "✏️ Dates personalitzades")
+            )
+            data_fi = col_t3.date_input(
+                "Fins a",
+                value=d_fi_val,
+                min_value=data_min_def,
+                max_value=data_max_def,
+                format="DD/MM/YYYY",
+                disabled=(periode_rapid != "✏️ Dates personalitzades")
+            )
+            epoques_sel = col_t4.multiselect(
+                "Època de l'any",
+                options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
+                default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
+            )
+
+            dates_events_txt = st.text_input(
+                "Dates d'esdeveniments humans locals (opcional, format YYYY-MM-DD separats per comes)",
+                placeholder="Ex: 2026-04-30"
+            )
 
         llista_events = [d.strip() for d in dates_events_txt.split(",") if d.strip()]
         dies_amb_humans = set(
@@ -756,55 +798,13 @@ elif st.session_state.seccio_activa == "analisi":
 
         df_g["context_humà"] = df_g.apply(avaluar_pressio_humana, axis=1)
 
-        dates_disp = pd.to_datetime(df_g["data_utc"], errors="coerce").dropna()
-        data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
-        data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
-
-        with st.container(border=True):
-            titol_amb_icona("filtre", "Filtre Temporal i Estacional", "h4")
-            periode_rapid = st.radio(
-                "Selecció ràpida de període:",
-                options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"],
-                horizontal=True
-            )
-
-            col_t1, col_t2, col_t3 = st.columns([1, 1, 1.6])
-            if periode_rapid == "📅 Any 2026":
-                d_ini_val = max(data_min_def, datetime(2026, 1, 1).date())
-                d_fi_val = data_max_def
-            elif periode_rapid == "🕒 Últims 30 dies":
-                d_ini_val = max(data_min_def, (pd.Timestamp(data_max_def) - pd.Timedelta(days=30)).date())
-                d_fi_val = data_max_def
-            else:
-                d_ini_val = data_min_def
-                d_fi_val = data_max_def
-
-            with col_t1:
-                data_inici = st.date_input(
-                    "Des de (Dia/Mes/Any):",
-                    value=d_ini_val,
-                    min_value=data_min_def,
-                    max_value=data_max_def,
-                    format="DD/MM/YYYY",
-                    disabled=(periode_rapid != "✏️ Dates personalitzades")
-                )
-            with col_t2:
-                data_fi = st.date_input(
-                    "Fins a (Dia/Mes/Any):",
-                    value=d_fi_val,
-                    min_value=data_min_def,
-                    max_value=data_max_def,
-                    format="DD/MM/YYYY",
-                    disabled=(periode_rapid != "✏️ Dates personalitzades")
-                )
-            with col_t3:
-                epoques_sel = st.multiselect(
-                    "🍂 Època de l'any:",
-                    options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
-                    default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
-                )
-
+        # Aplicació dels filtres
         df_filtrat = df_g.copy()
+        if filtre_origen == "Només dades locals (Sessió/Camp)" and "origen_registre" in df_filtrat.columns:
+            df_filtrat = df_filtrat[~df_filtrat["origen_registre"].astype(str).str.contains("Compartit", na=False)]
+        elif filtre_origen == "Només Xarxa Externa (iNaturalist)" and "origen_registre" in df_filtrat.columns:
+            df_filtrat = df_filtrat[df_filtrat["origen_registre"].astype(str).str.contains("Compartit", na=False)]
+
         d_ini_str, d_fi_str = str(data_inici), str(data_fi)
         mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini_str) & (df_filtrat["data_utc"] <= d_fi_str))
         df_filtrat = df_filtrat[mask_data]
@@ -828,6 +828,7 @@ elif st.session_state.seccio_activa == "analisi":
         if filtre_especie != "Totes":
             df_filtrat = df_filtrat[df_filtrat["especie"] == filtre_especie]
 
+        # 2. RESUM D'INDICADORS CLAU (Nets, sense textos tallats)
         total_reg = len(df_filtrat)
         n_solitari = df_filtrat["agrupacio"].astype(str).str.contains("Solitari", case=False, na=False).sum()
         pct_solitari = round((n_solitari / total_reg * 100), 1) if total_reg > 0 else 0.0
@@ -851,10 +852,18 @@ elif st.session_state.seccio_activa == "analisi":
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
-        m2.metric("Índex RAI (per 100 dies)", f"{rai_100} ({dies_actius}d actius)")
-        m3.metric("Shannon (H') / Taxa Cries", f"{shannon_h:.2f} / {taxa_naixements}%")
+        m2.metric("Índex RAI (100 dies)", f"{rai_100}", help=f"Calculat sobre {dies_actius} dies actius")
+        m3.metric("Shannon (H') / Cries", f"{shannon_h:.2f} / {taxa_naixements}%")
         m4.metric("Temp. mitjana (UTC)", temp_mitjana)
 
+        # 3. RESUM COMPACTE D'ALERTES (1 sola línia, sense desbordar la interfície)
+        if not df_filtrat.empty:
+            alertes_globals = generar_alertes_avançades(df_filtrat)
+            if alertes_globals:
+                resum_alertes = " | ".join([msg.split(":")[0] for _, msg in alertes_globals])
+                st.warning(f"**Alertes actives ({len(alertes_globals)}):** {resum_alertes}. Consulta el detall complet a la pestanya *Alertes, Correlacions i Hipòtesis*.")
+
+        # 4. PESTANYES DE DETALL (Del més visual a l'exportació d'informes)
         sub_tab1, sub_tab2, sub_tab3 = st.tabs([
             "🚨 Alertes, Correlacions i Hipòtesis",
             "📈 Gràfiques Bioclimàtiques i Individus",
