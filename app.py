@@ -723,8 +723,8 @@ elif st.session_state.seccio_activa == "analisi":
             perfil_seleccio = col_f2.selectbox(
                 "Tipus d'espècies",
                 options=[
-                    "Totes (excepte domèstiques)",
-                    "Totes (incloent-hi domèstiques)",
+                    "🦌 Totes (excepte domèstiques)",
+                    "🐾 Totes (incloent-hi domèstiques)",
                     "🛡️ Protegides / Amenaçades (UICN)",
                     "🚨 Exòtiques / Invasores",
                     "🕊️ Migradores",
