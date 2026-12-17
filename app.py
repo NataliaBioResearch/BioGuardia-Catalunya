@@ -67,43 +67,47 @@ st.markdown("""
     .hero-box h1 { color: #ffffff !important; margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
     .hero-box p { color: #d1fae5; margin: 0.4rem 0 0 0; font-size: 0.96rem; }
 
-    div[data-testid="stColumn"] div.stButton > button {
-        height: auto;
-        min-height: 115px;
-        white-space: pre-wrap;
-        text-align: left;
-        align-items: flex-start;
-        justify-content: flex-start;
-        padding: 14px 16px;
-        border-radius: 12px;
-        border: 1px solid #cbd5e1;
-        border-top: 4px solid #0d9488;
-        background-color: #ffffff;
-        color: #1e293b;
-        font-weight: 400;
-        line-height: 1.4;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+       div[data-testid="stColumn"] div.stButton > button {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        height: auto !important;
+        min-height: 120px !important;
+        padding: 15px 18px !important;
+        border-radius: 12px !important;
+        border: 1px solid #cbd5e1 !important;
+        border-top: 4px solid #0d9488 !important;
+        background-color: #ffffff !important;
+        color: #1e293b !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04) !important;
     }
     div[data-testid="stColumn"] div.stButton > button:hover {
-        background-color: #ecfdf5;
-        border-color: #0d9488;
+        background-color: #ecfdf5 !important;
+        border-color: #0d9488 !important;
         transform: translateY(-2px);
     }
     div[data-testid="stColumn"] div.stButton > button[kind="primary"] {
-        background-color: #ecfdf5;
-        border: 2px solid #0d9488;
-        border-top: 5px solid #064e3b;
-        color: #064e3b;
+        background-color: #ecfdf5 !important;
+        border: 2px solid #0d9488 !important;
+        border-top: 5px solid #064e3b !important;
+        color: #064e3b !important;
+    }
+    div[data-testid="stColumn"] div.stButton > button div[data-testid="stMarkdownContainer"] {
+        width: 100% !important;
+        text-align: left !important;
     }
     div[data-testid="stColumn"] div.stButton > button p {
+        display: block !important;
         white-space: normal !important;
         text-align: left !important;
         line-height: 1.45 !important;
         margin: 0 !important;
     }
     div[data-testid="stColumn"] div.stButton > button p:first-child {
-        margin-bottom: 6px !important;
-        font-size: 0.98rem !important;
+        margin-bottom: 8px !important;
+        font-size: 1.02rem !important;
+        color: #064e3b !important;
     }
 
     div[data-testid="stMetric"] {
