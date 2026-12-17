@@ -3,6 +3,9 @@ import math
 import requests
 import pandas as pd
 from datetime import datetime, timezone
+def crear_url(subdomini, domini, ruta=""):
+    domini_net = domini.replace("https://", "").replace("http://", "")
+    return f"https://{subdomini}.{domini_net}{ruta}"
 
 RUTA_CSV = "data/registre_global/registre_global_catalunya.csv"
 MAX_REGISTRES_TOTAL = 15000
