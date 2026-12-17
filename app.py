@@ -431,7 +431,7 @@ with nav1:
 
 with nav2:
     if st.button(
-        " **2. ANÀLISI I RESULTATS**\n\nExplora el mapa de risc, alertes sanitàries (OpenAlex), índexs RAI/Shannon i exporta.",
+        " **2. ANÀLISI I RESULTATS**\n\nExplora el mapa territorial, indicadors ecològics, alertes, validació i exportació.",
         use_container_width=True,
         type="primary" if st.session_state.seccio_activa == "analisi" else "secondary",
         key="nav_btn_2"
