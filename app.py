@@ -643,7 +643,7 @@ if st.session_state.seccio_activa == "entrada":
 
     if lat is not None and lon is not None:
         st.divider()
-        st.subheader(f"🗺️ Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
+        st.subheader(f"🗺️ Mapa Satèl·lit...") \(\rightarrow \) titol_amb_icona("mapa", f"Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
         df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
         url_sat = (
