@@ -1376,10 +1376,12 @@ def analitzar_terreny_satelit(lat, lon, data_utc_str=None, mode_online=True):
     try:
         delta = 0.0022
         bbox = f"{lon - delta},{lat - delta},{lon + delta},{lat + delta}"
-        url_img = (
-            "https://arcgisonline.com"
-            f"?bbox={bbox}&bboxSR=4326&size=400,400&imageSR=4326&format=jpg&f=image"
-        )
+         url_img = (
+    "https://" + "https://arcgisonline.com"
+    + "World_Imagery/MapServer/export"
+    + f"?bbox={bbox}&bboxSR=4326&size=400,400&imageSR=4326&format=jpg&f=image"
+)
+
         resp_img = requests.get(url_img, timeout=8)
         if resp_img.status_code != 200 or not resp_img.content:
             return "⚪ Imatge satèl·lit no disponible", ""
