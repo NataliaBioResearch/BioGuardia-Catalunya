@@ -365,104 +365,94 @@ def enriquir_i_desar(deteccio, lat_def, lon_def, nom_est_def, data_fitxer, hora_
 
     return fila
 
-with st.sidebar:
-    st.markdown("### ⚙️ Opcions Generals")
-    st.caption("Configuració global per a tota la sessió:")
+if "seccio_activa" not in st.session_state:
+    st.session_state.seccio_activa = "entrada"
+if "sense_ubicacio_pendent" not in st.session_state:
+    st.session_state.sense_ubicacio_pendent = False
 
-    mode_execucio = st.radio(
-        "Mode de processament:",
-        options=[
-            "🌐 Complet (IA + Clima + Mapes)",
-            "⚡ Ràpid (Només clips amb moviment)",
-            "📴 Sense internet (Local bàsic)"
-        ],
-        index=0
-    )
-    mode_online = not mode_execucio.startswith("📴")
-    mode_cascada = mode_execucio.startswith("⚡")
+# Navegació unificada en 3 targetes-botó
+nav1, nav2, nav3 = st.columns(3)
+with nav1:
+    if st.button(
+        "📥 **1. ENTRADA DE DADES**\nPuja vídeos, fotos, àudios o taules (CSV/Excel). Detecta sol l'espècie, el lloc i el clima.",
+        use_container_width=True,
+        type="primary" if st.session_state.seccio_activa == "entrada" else "secondary",
+        key="nav_btn_1"
+    ):
+        st.session_state.seccio_activa = "entrada"
+        st.rerun()
 
-    if mode_execucio.startswith("🌐"):
-        st.caption("✔️ Identifica espècies i creua clima, satèl·lit i normativa.")
-    elif mode_execucio.startswith("⚡"):
-        st.caption("✔️ Filtra clips buits (vent/fulles) abans d'analitzar.")
-    else:
-        st.caption("✔️ Treballa sense connexió amb el model local.")
+with nav2:
+    if st.button(
+        "📊 **2. ANÀLISI I RESULTATS**\nExplora el mapa de risc, alertes sanitàries (OpenAlex), índexs RAI/Shannon i exporta.",
+        use_container_width=True,
+        type="primary" if st.session_state.seccio_activa == "analisi" else "secondary",
+        key="nav_btn_2"
+    ):
+        st.session_state.seccio_activa = "analisi"
+        st.rerun()
 
-    st.divider()
+with nav3:
+    if st.button(
+        "🧪 **3. AVALUACIÓ CIENTÍFICA ML**\nConsulta la comparativa entre la IA multimodal i els models locals (baselines).",
+        use_container_width=True,
+        type="primary" if st.session_state.seccio_activa == "avaluacio" else "secondary",
+        key="nav_btn_3"
+    ):
+        st.session_state.seccio_activa = "avaluacio"
+        st.rerun()
 
-    visibilitat_defecte = st.radio(
-        "Privacitat de les noves cites:",
-        options=[
-            "🌐 Compartit (Xarxa oberta)",
-            "🔒 Privat (Només per a mi)"
-        ],
-        index=0
-    )
-    if visibilitat_defecte.startswith("🌐"):
-        st.caption("✔️ Visible als mapes i gràfiques generals de Catalunya.")
-    else:
-        st.caption("✔️ Ocult a la resta d'usuaris (estudis sensibles).")
+st.divider()
 
-    st.divider()
+# Valors per defecte globals (per si s'entra directament a la Secció 2 o 3)
+mode_online = True
+mode_cascada = False
+visibilitat_defecte = "🌐 Compartit (Xarxa oberta)"
+nom_estacio = st.session_state.estacio_auto
+lat = st.session_state.lat_auto
+lon = st.session_state.lon_auto
+radi_mapa = 5
 
-    if mode_online:
-        if st.button("🔄 Actualitzar cites de Catalunya", use_container_width=True, help="Afegeix les darreres observacions públiques d'iNaturalist i GBIF"):
-            with st.spinner("Actualitzant cites recents de Catalunya..."):
-                try:
-                    from scripts.sincronitzar_catalunya import obtenir_inaturalist_historic_i_recent, obtenir_gbif_historic_catalunya, normalitzar_noms_existents_cat, completar_dades_ambientals_pendents
-                    nous_reg = obtenir_inaturalist_historic_i_recent(pagines=1, per_pagina=25) + obtenir_gbif_historic_catalunya(anys=(datetime.now().year,), limit_per_any=25)
-                    if nous_reg:
-                        df_actual = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-                        df_combinat = pd.concat([df_actual, pd.DataFrame(nous_reg)], ignore_index=True)
-                        for c in COLUMNES:
-                            if c not in df_combinat.columns:
-                                df_combinat[c] = "N/D"
-                        df_combinat = df_combinat[COLUMNES].drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="first")
-                        df_combinat = normalitzar_noms_existents_cat(df_combinat)
-                        df_combinat = completar_dades_ambientals_pendents(df_combinat, max_consultes=40)
-                        desar_dades_globals(df_combinat, RUTA_LOCAL, COLUMNES, mode_online=mode_online, sobreescriure=True)
-                        carregar_dades_globals.clear()
-                        st.success(f"✅ Base actualitzada ({len(df_combinat)} registres).")
-                        st.rerun()
-                except Exception as e:
-                    st.error(f"Error en actualitzar: {e}")
-
-    st.caption("☁️ Connectat a Google Sheets" if (mode_online and connectar_google_sheets(mode_online=True) is not None) else ("📴 Mode local" if not mode_online else "💾 Base de dades sincronitzada"))
-
-tab1, tab2, tab3 = st.tabs([
-    "📥 1. Entrada de Dades",
-    "📊 2. Anàlisi i Resultats",
-    "🧪 3. Avaluació Científica ML"
-])
-
-with tab1:
+if st.session_state.seccio_activa == "entrada":
     clips_camera = st.file_uploader(
         "Arrossega aquí vídeos, fotos, àudios, registres de radiofreqüència o taules (CSV / Excel):",
         accept_multiple_files=True,
         key="uploader_principal"
     )
 
-    with st.expander("📍 Indicar ubicació manualment (només si els arxius no porten GPS ni nom de lloc)", expanded=False):
-        ubicacio_gps = streamlit_geolocation()
-        if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
-            st.session_state.lat_auto = float(ubicacio_gps["latitude"])
-            st.session_state.lon_auto = float(ubicacio_gps["longitude"])
-            st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
-            st.success(f"Ubicació detectada: {st.session_state.lat_auto:.4f}, {st.session_state.lon_auto:.4f}")
-
-        c_loc1, c_loc2, c_loc3, c_loc4 = st.columns([2, 1, 1, 1])
-        nom_estacio = c_loc1.text_input("Nom del lloc:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
-        lat = c_loc2.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="Auto")
-        lon = c_loc3.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="Auto")
-        radi_mapa = c_loc4.slider("Radi mapa (km)", min_value=1, max_value=25, value=5)
-
     if clips_camera:
-        st.info(f"📁 **{len(clips_camera)} arxiu(s)** preparats per processar en mode **{mode_execucio}**.")
-        if st.button("🚀 Processar i integrar dades", type="primary", key="btn_processar_tot"):
+        with st.container(border=True):
+            c_opt1, c_opt2 = st.columns(2)
+            with c_opt1:
+                mode_execucio = st.radio(
+                    "Mode de processament:",
+                    options=[
+                        "🌐 Complet (IA + Clima + Mapes)",
+                        "⚡ Ràpid (Només clips amb moviment)",
+                        "📴 Sense internet (Local bàsic)"
+                    ],
+                    index=0
+                )
+            with c_opt2:
+                visibilitat_defecte = st.radio(
+                    "Privacitat d'aquestes cites:",
+                    options=[
+                        "🌐 Compartit (Xarxa oberta)",
+                        "🔒 Privat (Només per a mi)"
+                    ],
+                    index=0,
+                    horizontal=True
+                )
+
+        mode_online = not mode_execucio.startswith("📴")
+        mode_cascada = mode_execucio.startswith("⚡")
+
+        if st.button(f"🚀 Processar {len(clips_camera)} arxiu(s)", type="primary", key="btn_processar_tot"):
             barra = st.progress(0)
             resultats_lot = list()
             st.session_state.avisos_meteo = list()
             st.session_state.soroll_descartat = 0
+            st.session_state.sense_ubicacio_pendent = False
 
             for idx, clip in enumerate(clips_camera):
                 ext_fitxer = os.path.splitext(clip.name)[1].lower()
@@ -542,91 +532,36 @@ with tab1:
                     st.session_state.estacio_auto = str(coords_valides.iloc[0]["estacio"])
                     st.session_state.lat_auto = float(coords_valides.iloc[0]["lat"])
                     st.session_state.lon_auto = float(coords_valides.iloc[0]["lon"])
-                elif df_lot.iloc[0]["estacio"] != "Sense ubicació":
-                    st.session_state.estacio_auto = str(df_lot.iloc[0]["estacio"])
+                    st.session_state.sense_ubicacio_pendent = False
+                else:
+                    st.session_state.sense_ubicacio_pendent = True
 
                 st.rerun()
             elif st.session_state.soroll_descartat > 0:
                 st.warning(f"🔇 S'han descartat **{st.session_state.soroll_descartat} fragments de soroll** sense presència de fauna.")
 
-    if st.session_state.ultim_lot is not None:
-        df_res = st.session_state.ultim_lot
-        st.success(f"✅ Processades {len(df_res)} deteccions vàlides (en temps universal UTC)!")
+    # Només demana ubicació si s'ha processat un arxiu i NO portava GPS ni lloc
+    if st.session_state.sense_ubicacio_pendent:
+        with st.container(border=True):
+            st.warning("📍 **No s'ha trobat ubicació a l'arxiu.** Indica el lloc o activa el GPS per situar-lo al mapa i obtenir el clima:")
+            ubicacio_gps = streamlit_geolocation()
+            if ubicacio_gps and ubicacio_gps.get("latitude") is not None:
+                st.session_state.lat_auto = float(ubicacio_gps["latitude"])
+                st.session_state.lon_auto = float(ubicacio_gps["longitude"])
+                st.session_state.estacio_auto = f"GPS_{round(st.session_state.lat_auto, 3)}_{round(st.session_state.lon_auto, 3)}"
+                st.session_state.sense_ubicacio_pendent = False
+                st.rerun()
 
-        if st.session_state.soroll_descartat > 0:
-            st.caption(f"🔇 Filtre anti-soroll: s'han omès **{st.session_state.soroll_descartat}** fragments buits de vent/pluja.")
-
-        invasores = df_res[df_res["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
-        sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit|Anomalia|Patologia|Traumatisme|Malformació", na=False)]
-        dubtes = df_res[df_res["confianca_ia"].isin(["Baixa", "Mitjana"]) | (df_res["especie"] == "Indeterminat")]
-        persones = df_res[df_res["especie"].astype(str).str.contains("RGPD|Humà", na=False)]
-
-        if not invasores.empty:
-            with st.expander(f"🚨 ALERTA D'ESPÈCIE INVASORA / EXÒTICA ({len(invasores)} registre/s) — Clica per veure els detalls", expanded=False):
-                st.dataframe(invasores, column_config=CONFIG_TAULA, use_container_width=True)
-        if not sanitari_alerta.empty:
-            with st.expander(f"🩹 ALERTA SANITÀRIA DE FAUNA ({len(sanitari_alerta)} individu/s) — Clica per inspeccionar", expanded=False):
-                st.dataframe(sanitari_alerta, column_config=CONFIG_TAULA, use_container_width=True)
-        if not persones.empty:
-            with st.expander(f"🔒 PRIVACITAT RGPD ({len(persones)} captures anonimitzades) — Clica per verificar", expanded=False):
-                st.dataframe(persones, column_config=CONFIG_TAULA, use_container_width=True)
-        if not dubtes.empty:
-            with st.expander(f"⚠️ REVISIÓ HUMANA RECOMANADA ({len(dubtes)} deteccions) — Clica per revisar", expanded=False):
-                st.dataframe(dubtes, column_config=CONFIG_TAULA, use_container_width=True)
-        for av in st.session_state.avisos_meteo:
-            st.warning(f"🌦️ **Avís meteorològic:** {av}")
-
-        st.dataframe(df_res, column_config=CONFIG_TAULA, use_container_width=True)
-
-    if lat is not None and lon is not None:
-        st.divider()
-        st.subheader(f"🗺️ Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
-        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
-
-        capa_satelit = pdk.Layer(
-            "TileLayer",
-            data="https://" + "https://arcgisonline.com{z}/{y}/{x}",
-            min_zoom=0,
-            max_zoom=19,
-            tile_size=256
-        )
-
-        capa_punts = pdk.Layer(
-            "ScatterplotLayer",
-            data=df_mapa,
-            get_position=["lon", "lat"],
-            get_fill_color="color",
-            get_radius="radi",
-            radius_min_pixels=6,
-            radius_max_pixels=22,
-            pickable=True
-        )
-
-        df_g_mapa = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
-        df_risc, _, _ = avaluar_emergencia_sanitaria_i_risc(df_g_mapa)
-        capes_mapa = [capa_satelit, capa_punts]
-        if not df_risc.empty:
-            capa_calor = pdk.Layer(
-                "HeatmapLayer",
-                data=df_risc,
-                get_position=["lon", "lat"],
-                get_weight="pes_risc",
-                radiusPixels=45,
-                intensity=1.2,
-                threshold=0.15
-            )
-            capes_mapa.append(capa_calor)
-
-        st.pydeck_chart(
-            pdk.Deck(
-                layers=capes_mapa,
-                map_style=None,
-                initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
-                tooltip={"text": "{etiqueta}\n{data_obs}"}
-            ),
-            use_container_width=True
-        )
-        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
+            c_loc1, c_loc2, c_loc3 = st.columns([2, 1, 1])
+            nom_estacio = c_loc1.text_input("Nom del lloc:", value=st.session_state.estacio_auto, placeholder="Ex: Serralada de Marina")
+            lat = c_loc2.number_input("Latitud", value=st.session_state.lat_auto, format="%.5f", placeholder="41.45000")
+            lon = c_loc3.number_input("Longitud", value=st.session_state.lon_auto, format="%.5f", placeholder="2.23000")
+            if st.button("✅ Aplicar ubicació al registre"):
+                st.session_state.estacio_auto = nom_estacio
+                st.session_state.lat_auto = lat
+                st.session_state.lon_auto = lon
+                st.session_state.sense_ubicacio_pendent = False
+                st.rerun()
 
 with tab2:
     st.subheader("📊 Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
