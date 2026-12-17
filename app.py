@@ -780,7 +780,7 @@ elif st.session_state.seccio_activa == "analisi":
                 placeholder="Ex: 2026-04-30"
             )
 
-         FESTIUS_CAT = {
+        FESTIUS_CAT = {
             "01-01", "01-06", "04-23", "05-01", "06-24",
             "08-15", "09-11", "10-12", "11-01", "12-06",
             "12-08", "12-25", "12-26"
