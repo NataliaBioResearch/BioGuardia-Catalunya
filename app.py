@@ -1151,7 +1151,7 @@ elif st.session_state.seccio_activa == "avaluacio":
         c3.metric("Falsos Positius / Descartats", (validats["validacio"] == "❌ Descartat").sum())
 
         st.divider()
-        st.markdown("#### ⚖️ Matriu de Comparativa d'Arquitectures")
+        st.markdown("#### ⚖️ Matriu de Comparativa d'Arquitectures") \(\rightarrow \) titol_amb_icona("balanca", "Matriu de Comparativa d'Arquitectures", "h4")
         taula_comp = pd.DataFrame({
             "Dimensió Avaluada": [
                 "Arquitectura Xarxa Neuronal",
