@@ -421,7 +421,7 @@ if "sense_ubicacio_pendent" not in st.session_state:
 nav1, nav2, nav3 = st.columns(3)
 with nav1:
     if st.button(
-        " **1. ENTRADA DE DADES**\n\nPuja vídeos, fotos, àudios o taules (CSV/Excel). Detecta sol l'espècie, el lloc i el clima.",
+        " **1. ENTRADA DE DADES**\n\nPuja vídeos, fotos, àudios, radiofreqüència o taules per a l'anàlisi multimodal.",
         use_container_width=True,
         type="primary" if st.session_state.seccio_activa == "entrada" else "secondary",
         key="nav_btn_1"
