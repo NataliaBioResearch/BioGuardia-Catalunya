@@ -1213,8 +1213,9 @@ def obtenir_altitud_i_habitat(lat, lon, mode_online=True):
 
     altitud_str = "N/D"
     try:
+        url_elev = crear_url("api", "open-meteo.com", "/v1/elevation")
         r_elev = requests.get(
-            "https://open-meteo.com",
+            url_elev,
             params={"latitude": lat, "longitude": lon},
             timeout=5
         ).json()
@@ -1224,7 +1225,7 @@ def obtenir_altitud_i_habitat(lat, lon, mode_online=True):
         pass
 
     try:
-        url = "https://overpass-api.de"
+        url = crear_url("overpass-api", "de", "/api/interpreter")
         consulta = f"""
         [out:json][timeout:7];
         (
