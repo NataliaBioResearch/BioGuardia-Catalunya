@@ -1060,7 +1060,7 @@ elif st.session_state.seccio_activa == "analisi":
                     df_export.loc[mask_sensible, "lon"] = pd.to_numeric(df_export.loc[mask_sensible, "lon"], errors="coerce").round(2)
 
             st.divider()
-            st.markdown("#### 📤 Exportació de Dades, Estàndard GBIF i Dossier Científic")
+            st.markdown("#### 📤 Exportació de Dades...") \(\rightarrow \) titol_amb_icona("export", "Exportació de Dades, Estàndard GBIF i Dossier Científic", "h4")
             col_d1, col_d2, col_d3, col_d4, col_d5 = st.columns(5)
             with col_d1:
                 csv_desc = df_export.to_csv(index=False).encode("utf-8")
