@@ -125,6 +125,109 @@ st.markdown("""
         border: 2px dashed #0d9488;
         border-radius: 12px;
     }
+    /* Icones vectorials modernes per a les 3 targetes de navegació */
+div[role="radiogroup"] > label p:first-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+div[role="radiogroup"] > label p:first-child::before {
+    content: "";
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    border-radius: 8px;
+    background-color: #e6f4ef;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 16px 16px;
+}
+
+/* 1. Entrada de dades (Icona núvol / pujada de sensors) */
+div[role="radiogroup"] > label:nth-of-type(1) p:first-child::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
+}
+
+/* 2. Anàlisi i resultats (Icona radar / mapa geoespacial) */
+div[role="radiogroup"] > label:nth-of-type(2) p:first-child::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
+}
+
+/* 3. Avaluació científica ML (Icona xarxa neuronal / nodes IA) */
+div[role="radiogroup"] > label:nth-of-type(3) p:first-child::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+}
+
+/* Ressaltat quan la targeta està activa */
+div[role="radiogroup"] > label:has(input:checked) p:first-child::before {
+    background-color: #0f5c45;
+    filter: brightness(1.15);
+}
+div[role="radiogroup"] > label:nth-of-type(1):has(input:checked) p:first-child::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
+}
+div[role="radiogroup"] > label:nth-of-type(2):has(input:checked) p:first-child::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
+}
+div[role="radiogroup"] > label:nth-of-type(3):has(input:checked) p:first-child::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+}
+# Defineix el namespace SVG de forma segura perquè mai no es talli:
+svg_ns = "http://www." + "w3.org" + "/2000/svg"
+
+css_icones_nav = f"""
+/* Icones vectorials modernes per a les 3 targetes de navegació */
+div[role="radiogroup"] > label p:first-child {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}}
+
+div[role="radiogroup"] > label p:first-child::before {{
+    content: "";
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    border-radius: 8px;
+    background-color: #e6f4ef;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 16px 16px;
+}}
+
+/* 1. Entrada de dades (Pujada de sensors) */
+div[role="radiogroup"] > label:nth-of-type(1) p:first-child::before {{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
+}}
+
+/* 2. Anàlisi i resultats (Mapa geoespacial) */
+div[role="radiogroup"] > label:nth-of-type(2) p:first-child::before {{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
+}}
+
+/* 3. Avaluació científica ML (Xarxa neuronal / IA) */
+div[role="radiogroup"] > label:nth-of-type(3) p:first-child::before {{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%230f5c45' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+}}
+
+/* Ressaltat quan la targeta està activa */
+div[role="radiogroup"] > label:has(input:checked) p:first-child::before {{
+    background-color: #0f5c45;
+}}
+div[role="radiogroup"] > label:nth-of-type(1):has(input:checked) p:first-child::before {{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
+}}
+div[role="radiogroup"] > label:nth-of-type(2):has(input:checked) p:first-child::before {{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/%3E%3Cline x1='9' y1='3' x2='9' y2='18'/%3E%3Cline x1='15' y1='6' x2='15' y2='21'/%3E%3C/svg%3E");
+}}
+div[role="radiogroup"] > label:nth-of-type(3):has(input:checked) p:first-child::before {{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+}}
+"""
+st.markdown(f"<style>{css_icones_nav}</style>", unsafe_allow_html=True)
 </style>
 """, unsafe_allow_html=True)
 
