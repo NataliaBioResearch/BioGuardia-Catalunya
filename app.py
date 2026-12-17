@@ -590,7 +590,7 @@ if st.session_state.seccio_activa == "entrada":
         df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
 
         url_sat = (
-    "https://" + "https://arcgisonline.com"
+    "https://" + "arcgisonline.com"
     + "World_Imagery/MapServer/tile/{z}/{y}/{x}"
 )
         capa_satelit = pdk.Layer(
