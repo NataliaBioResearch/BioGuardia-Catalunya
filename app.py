@@ -94,6 +94,13 @@ st.markdown("""
         color: #064e3b;
     }
 
+    div[data-testid="stColumn"] div.stButton > button p {
+        white-space: normal !important;
+        text-align: left !important;
+        line-height: 1.45 !important;
+        margin: 0 !important;
+    }
+
     div[data-testid="stMetric"] {
         background-color: #ffffff;
         border: 1px solid #e2e8f0;
@@ -112,7 +119,7 @@ st.markdown("""
 </style>
 <div class="hero-box">
     <h1>🌿 BioGuardia Catalunya · Xarxa Intel·ligent de Biodiversitat</h1>
-    <p>Anàlisi multimodal (Òptica, IR, Tèrmica, Bioacústica, Ultrasons, Cetacis, eDNA), Satèl·lit, UTC i Darwin Core.</p>
+    <p>Anàlisi multimodal (Visió Òptica, IR i Tèrmica, Bioacústica terrestre i submarina, Ultrasons, eDNA i Telemetria), Satèl·lit, UTC i Darwin Core.</p>
 </div>
 """, unsafe_allow_html=True)
 
