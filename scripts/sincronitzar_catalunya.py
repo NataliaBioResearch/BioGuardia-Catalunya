@@ -130,7 +130,7 @@ def obtenir_paquet_ambiental_complet(lat, lon, data_str, hora_str="12:00", cache
             if sm is not None or rad is not None:
                 dades_res["sol_radiacio"] = f"Humitat sòl: {sm} m³/m³ | Radiació: {rad} W/m²"
 
-        url_aq = "https://" + "https://open-meteo.com"
+        url_aq = "https://" + "https://open-meteo.com" + "/v1/air-quality"
         raq = requests.get(
             url_aq,
             params={
