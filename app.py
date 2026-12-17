@@ -1069,7 +1069,7 @@ elif st.session_state.seccio_activa == "analisi":
                     use_container_width=True
                 )
 
-with tab3:
+elif st.session_state.seccio_activa == "avaluacio":
     st.subheader("🧪 Avaluació Experimental de Models (Baseline CNN vs. Transformer Multimodal)")
     st.write("Aquesta secció permet validar el rendiment del sistema sobre un conjunt de prova etiquetat (*Ground Truth*) per al Report científic.")
 
