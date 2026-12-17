@@ -696,7 +696,7 @@ if st.session_state.seccio_activa == "entrada":
         st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
 
 elif st.session_state.seccio_activa == "analisi":
-    st.subheader("📊 Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
+    st.subheader("📊 Xarxa Col·laborativa...") \(\rightarrow \) titol_amb_icona("grafica", "Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
     if "registres_privats" in st.session_state and not st.session_state.registres_privats.empty:
         df_g = pd.concat([df_g, st.session_state.registres_privats], ignore_index=True)
