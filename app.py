@@ -462,11 +462,11 @@ radi_mapa = 5
 
 if st.session_state.seccio_activa == "entrada":
     clips_camera = st.file_uploader(
-        "Arrossega aquí vídeos, fotos, àudios, registres de radiofreqüència o taules (CSV / Excel):",
+        "Arrossega aquí vídeos, fotos, àudios, registres de radiofreqüència o taules de dades:",
         accept_multiple_files=True,
         key="uploader_principal"
     )
-
+    
     if clips_camera:
         with st.container(border=True):
             c_opt1, c_opt2 = st.columns(2)
