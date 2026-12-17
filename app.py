@@ -441,7 +441,7 @@ with nav2:
 
 with nav3:
     if st.button(
-        " **3. AVALUACIÓ CIENTÍFICA ML**\n\nConsulta la comparativa entre la IA multimodal i els models locals (baselines).",
+        " **3. AVALUACIÓ CIENTÍFICA ML**\n\nConsulta la comparativa de rendiment entre la IA multimodal i els models locals.",
         use_container_width=True,
         type="primary" if st.session_state.seccio_activa == "avaluacio" else "secondary",
         key="nav_btn_3"
