@@ -898,7 +898,7 @@ elif st.session_state.seccio_activa == "analisi":
                     st.write(f"**Total recaptures de `{ind_sel}`:** {len(df_ind)} registre(s) en {df_ind['estacio'].nunique()} estació(ns).")
                     st.dataframe(df_ind[["data_utc", "hora_utc", "estacio", "especie", "freq_khz", "trets_biologics", "accio", "estat_sanitari", "notes"]], hide_index=True, use_container_width=True)
 
-            st.markdown("#### 🧬 Evolució Poblacional, Estructura d'Edats i Canvis de Comunitat")
+            st.markdown("#### 🧬 Evolució Poblacional...") \(\rightarrow \) titol_amb_icona("adn", "Evolució Poblacional, Estructura d'Edats i Canvis de Comunitat", "h4")
             evo = analitzar_evolucio_i_canvis(df_filtrat)
 
             col_e1, col_e2 = st.columns(2)
@@ -925,7 +925,7 @@ elif st.session_state.seccio_activa == "analisi":
             )
 
             st.divider()
-            st.markdown("#### 🌦️ Anàlisi Bioclimàtica (Temperatura, Pressió, Humitat, Vent i Boira)")
+            st.markdown("#### 🌦️ Anàlisi Bioclimàtica...") \(\rightarrow \) titol_amb_icona("clima", "Anàlisi Bioclimàtica (Temperatura, Pressió, Humitat, Vent i Boira)", "h4")
             df_meteo_valid = df_filtrat[df_filtrat["temp_c"] != "N/D"].copy()
             if df_meteo_valid.empty:
                 st.info("Encara no hi ha registres amb dades meteorològiques per generar les corbes bioclimàtiques.")
