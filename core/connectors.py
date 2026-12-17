@@ -1562,7 +1562,7 @@ def cercar_literatura_cientifica(nom_cientific, tema_extra="biodiversity conserv
     if not nom_cientific or str(nom_cientific).lower() in ("indeterminat", "desconeguda"):
         return []
     try:
-        url = "https://" + "api.openalex.org" + "/works"
+        url = crear_url("api", "openalex.org", "/works")
         params = {
             "search": f"{nom_cientific} {tema_extra}",
             "sort": "publication_date:desc",
