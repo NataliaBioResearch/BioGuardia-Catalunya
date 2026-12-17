@@ -528,7 +528,7 @@ if st.session_state.seccio_activa == "entrada":
             elif st.session_state.soroll_descartat > 0:
                 st.warning(f"🔇 S'han descartat **{st.session_state.soroll_descartat} fragments de soroll** sense presència de fauna.")
 
-    # Només demana ubicació si s'ha processat un arxiu i NO portava GPS ni lloc
+        # Només demana ubicació si s'ha processat un arxiu i NO portava GPS ni lloc
     if st.session_state.sense_ubicacio_pendent:
         with st.container(border=True):
             st.warning("📍 **No s'ha trobat ubicació a l'arxiu.** Indica el lloc o activa el GPS per situar-lo al mapa i obtenir el clima:")
@@ -551,7 +551,86 @@ if st.session_state.seccio_activa == "entrada":
                 st.session_state.sense_ubicacio_pendent = False
                 st.rerun()
 
-with tab2:
+    if st.session_state.ultim_lot is not None:
+        df_res = st.session_state.ultim_lot
+        st.success(f"✅ Processades {len(df_res)} deteccions vàlides (en temps universal UTC)!")
+
+        if st.session_state.soroll_descartat > 0:
+            st.caption(f"🔇 Filtre anti-soroll: s'han omès **{st.session_state.soroll_descartat}** fragments buits de vent/pluja.")
+
+        invasores = df_res[df_res["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
+        sanitari_alerta = df_res[df_res["estat_sanitari"].astype(str).str.contains("Ferit|Coixeja|Sarna|malmès|Desnodrit|Anomalia|Patologia|Traumatisme|Malformació", na=False)]
+        dubtes = df_res[df_res["confianca_ia"].isin(["Baixa", "Mitjana"]) | (df_res["especie"] == "Indeterminat")]
+        persones = df_res[df_res["especie"].astype(str).str.contains("RGPD|Humà", na=False)]
+
+        if not invasores.empty:
+            with st.expander(f"🚨 ALERTA D'ESPÈCIE INVASORA / EXÒTICA ({len(invasores)} registre/s) — Clica per veure els detalls", expanded=False):
+                st.dataframe(invasores, column_config=CONFIG_TAULA, use_container_width=True)
+        if not sanitari_alerta.empty:
+            with st.expander(f"🩹 ALERTA SANITÀRIA DE FAUNA ({len(sanitari_alerta)} individu/s) — Clica per inspeccionar", expanded=False):
+                st.dataframe(sanitari_alerta, column_config=CONFIG_TAULA, use_container_width=True)
+        if not persones.empty:
+            with st.expander(f"🔒 PRIVACITAT RGPD ({len(persones)} captures anonimitzades) — Clica per verificar", expanded=False):
+                st.dataframe(persones, column_config=CONFIG_TAULA, use_container_width=True)
+        if not dubtes.empty:
+            with st.expander(f"⚠️ REVISIÓ HUMANA RECOMANADA ({len(dubtes)} deteccions) — Clica per revisar", expanded=False):
+                st.dataframe(dubtes, column_config=CONFIG_TAULA, use_container_width=True)
+        for av in st.session_state.avisos_meteo:
+            st.warning(f"🌦️ **Avís meteorològic:** {av}")
+
+        st.dataframe(df_res, column_config=CONFIG_TAULA, use_container_width=True)
+
+    if lat is not None and lon is not None:
+        st.divider()
+        st.subheader(f"🗺️ Mapa Satèl·lit i Risc Territorial: {nom_estacio or 'Ubicació seleccionada'}")
+        df_mapa = obtenir_observacions_mapa(lat, lon, radi_km=radi_mapa, mode_online=mode_online)
+
+        capa_satelit = pdk.Layer(
+            "TileLayer",
+            data="https://" + "https://arcgisonline.com{z}/{y}/{x}",
+            min_zoom=0,
+            max_zoom=19,
+            tile_size=256
+        )
+
+        capa_punts = pdk.Layer(
+            "ScatterplotLayer",
+            data=df_mapa,
+            get_position=["lon", "lat"],
+            get_fill_color="color",
+            get_radius="radi",
+            radius_min_pixels=6,
+            radius_max_pixels=22,
+            pickable=True
+        )
+
+        df_g_mapa = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
+        df_risc, _, _ = avaluar_emergencia_sanitaria_i_risc(df_g_mapa)
+        capes_mapa = [capa_satelit, capa_punts]
+        if not df_risc.empty:
+            capa_calor = pdk.Layer(
+                "HeatmapLayer",
+                data=df_risc,
+                get_position=["lon", "lat"],
+                get_weight="pes_risc",
+                radiusPixels=45,
+                intensity=1.2,
+                threshold=0.15
+            )
+            capes_mapa.append(capa_calor)
+
+        st.pydeck_chart(
+            pdk.Deck(
+                layers=capes_mapa,
+                map_style=None,
+                initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=12),
+                tooltip={"text": "{etiqueta}\n{data_obs}"}
+            ),
+            use_container_width=True
+        )
+        st.caption("🔴 Posició actual | 🟢 Cites properes d'iNaturalist | 🔥 Mapa de calor: concentració de risc (invasores, patologies, estrès i pressió viària)")
+
+elif st.session_state.seccio_activa == "analisi":
     st.subheader("📊 Xarxa Col·laborativa, Tendències, Bioclimatologia i Validació")
     df_g = carregar_dades_globals(RUTA_LOCAL, COLUMNES, mode_online=mode_online)
     if "registres_privats" in st.session_state and not st.session_state.registres_privats.empty:
@@ -571,7 +650,7 @@ with tab2:
                     st.dataframe(df_g.drop(columns=["fotograma"], errors="ignore"), use_container_width=True)
 
     if df_g.empty:
-        st.info("Encara no hi ha registres. Puja clips o taules a la Pestanya 1 per començar.")
+        st.info("Encara no hi ha registres. Puja clips o taules a la secció 1. Entrada de Dades per començar.")
     else:
         df_g = analitzar_coetanietat(df_g)
 
