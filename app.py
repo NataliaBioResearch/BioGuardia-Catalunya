@@ -971,7 +971,7 @@ elif st.session_state.seccio_activa == "analisi":
                     st.bar_chart(df_meteo_valid["fenomen_meteo"].value_counts())
 
             st.divider()
-            st.markdown("#### 🔮 Simulador Predictiu i Calendari Setmanal")
+            st.markdown("#### 🔮 Simulador Predictiu...") \(\rightarrow \) titol_amb_icona("radar", "Simulador Predictiu i Calendari Setmanal", "h4")
             col_p1, col_p2, col_p3 = st.columns(3)
             with col_p1:
                 st.markdown("**🕒 Zones Horàries per Espècie (UTC)**")
