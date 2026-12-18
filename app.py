@@ -710,79 +710,11 @@ elif st.session_state.seccio_activa == "analisi":
         df_g["dia_setmana"] = [x[1] for x in info_temps]
         df_g["tipus_dia"] = [x[2] for x in info_temps]
 
-        # 1. PANELL ÚNIC I UNIFICAT DE FILTRES (Del genèric al detall)
-        with st.expander("Filtres d'Anàlisi (Àmbit, Espècies, Ubicació i Període)", expanded=True):
-            col_f1, col_f2, col_f3, col_f4 = st.columns(4)
-            filtre_origen = col_f1.selectbox(
-                "Àmbit de dades",
-                options=[
-                    "Totes les dades",
-                    "Només dades locals (Sessió/Camp)",
-                    "Només Xarxa Externa (iNaturalist)"
-                ]
-            )
-            perfil_seleccio = col_f2.selectbox(
-                "Tipus d'espècies",
-                options=[
-                    "🦌 Totes (excepte domèstiques)",
-                    "🐾 Totes (incloent-hi domèstiques)",
-                    "🛡️ Protegides / Amenaçades (UICN)",
-                    "🚨 Exòtiques / Invasores",
-                    "🕊️ Migradores",
-                    "🏠 Només Domèstiques / Assilvestrades"
-                ]
-            )
-            filtre_estacio = col_f3.selectbox("Estació", ["Totes"] + sorted(df_g["estacio"].dropna().unique().tolist()))
-            filtre_especie = col_f4.selectbox("Espècie concreta", ["Totes"] + sorted(df_g["especie"].dropna().unique().tolist()))
-
-            dates_disp = pd.to_datetime(df_g["data_utc"], errors="coerce").dropna()
-            data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
-            data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
-
-            col_t1, col_t2, col_t3 = st.columns(3)
-            periode_rapid = col_t1.selectbox(
-                "Període temporal",
-                options=["🌍 Tot l'històric", "📅 Any 2026", "🕒 Últims 30 dies", "✏️ Dates personalitzades"]
-            )
-
-            if periode_rapid == "📅 Any 2026":
-                d_ini_val = max(data_min_def, datetime(2026, 1, 1).date())
-                d_fi_val = data_max_def
-            elif periode_rapid == "🕒 Últims 30 dies":
-                d_ini_val = max(data_min_def, (pd.Timestamp(data_max_def) - pd.Timedelta(days=30)).date())
-                d_fi_val = data_max_def
-            else:
-                d_ini_val = data_min_def
-                d_fi_val = data_max_def
-
-            data_inici = col_t2.date_input(
-                "Des de",
-                value=d_ini_val,
-                min_value=data_min_def,
-                max_value=data_max_def,
-                format="DD/MM/YYYY"
-            )
-            data_fi = col_t3.date_input(
-                "Fins a",
-                value=d_fi_val,
-                min_value=data_min_def,
-                max_value=data_max_def,
-                format="DD/MM/YYYY"
-            )
-
-            epoques_sel = st.multiselect(
-                "Època de l'any",
-                options=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"],
-                default=["🌸 Primavera", "☀️ Estiu", "🍂 Tardor", "❄️ Hivern"]
-            )
-
-
         FESTIUS_CAT = {
             "01-01", "01-06", "04-23", "05-01", "06-24",
             "08-15", "09-11", "10-12", "11-01", "12-06",
             "12-08", "12-25", "12-26"
         }
-
         dies_amb_humans = set(
             df_g[df_g["especie"].astype(str).str.contains("RGPD|Humà", na=False)]["data_utc"].tolist()
         )
@@ -791,7 +723,6 @@ elif st.session_state.seccio_activa == "analisi":
             dt = str(row["data_utc"])
             mes_dia = dt[5:10] if len(dt) >= 10 else ""
             agents = str(row.get("agents_externs", "")).lower()
-
             if any(p in agents for p in ("dron", "helicòpter", "aeronau", "detonació", "maquinària")):
                 return "🚨 Pertorbació antròpica activa (Sensors/API)"
             if dt in dies_amb_humans and "Humà" not in str(row["especie"]):
@@ -804,11 +735,28 @@ elif st.session_state.seccio_activa == "analisi":
 
         df_g["context_humà"] = df_g.apply(avaluar_pressio_humana, axis=1)
 
-        # Aplicació dels filtres
+        # 1. OPCIONS GENERALS (Només 3 controls essencials, sense desplegables redundants)
+        c_gen1, c_gen2, c_gen3 = st.columns([1.4, 1, 1])
+        filtre_origen = c_gen1.selectbox(
+            "Conjunt de dades a analitzar",
+            options=[
+                "Tot el repositori (Local + Base Pública)",
+                "Només les meves dades locals (Sessió/Camp)",
+                "Només Base Pública (Xarxa iNaturalist)"
+            ]
+        )
+
+        dates_disp = pd.to_datetime(df_g["data_utc"], errors="coerce").dropna()
+        data_min_def = dates_disp.min().date() if not dates_disp.empty else datetime(2026, 1, 1).date()
+        data_max_def = dates_disp.max().date() if not dates_disp.empty else datetime.now().date()
+
+        data_inici = c_gen2.date_input("Des de", value=data_min_def, min_value=data_min_def, max_value=data_max_def, format="DD/MM/YYYY")
+        data_fi = c_gen3.date_input("Fins a", value=data_max_def, min_value=data_min_def, max_value=data_max_def, format="DD/MM/YYYY")
+
         df_filtrat = df_g.copy()
-        if filtre_origen == "Només dades locals (Sessió/Camp)" and "origen_registre" in df_filtrat.columns:
+        if filtre_origen == "Només les meves dades locals (Sessió/Camp)" and "origen_registre" in df_filtrat.columns:
             df_filtrat = df_filtrat[~df_filtrat["origen_registre"].astype(str).str.contains("Compartit", na=False)]
-        elif filtre_origen == "Només Xarxa Externa (iNaturalist)" and "origen_registre" in df_filtrat.columns:
+        elif filtre_origen == "Només Base Pública (Xarxa iNaturalist)" and "origen_registre" in df_filtrat.columns:
             df_filtrat = df_filtrat[df_filtrat["origen_registre"].astype(str).str.contains("Compartit", na=False)]
 
         d_ini_str, d_fi_str = str(data_inici), str(data_fi)
