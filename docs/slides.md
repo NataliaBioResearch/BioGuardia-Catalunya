@@ -48,7 +48,7 @@ style: |
 # 🌿 BioGuardia Catalunya
 ## Xarxa Intel·ligent de Monitoratge Multimodal de Biodiversitat
 
-**Projecte Final de Machine Learning**
+**Projecte Final de Machine Learning i Xarxes Neuronals**
 *Detecció automatitzada (Visió + Bioacústica), enriquiment ambiental UTC i anàlisi predictiva*
 
 ---
