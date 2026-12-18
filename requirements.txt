@@ -1,5 +1,6 @@
 streamlit
 pandas
+numpy
 requests
 pydeck
 ephem
@@ -9,19 +10,8 @@ google-auth
 streamlit-geolocation
 moviepy<2.0
 imageio-ffmpeg
-streamlit
-pandas
-pydeck
-requests
-ephem
-gspread
-google-auth
-google-genai
-imageio-ffmpeg
-streamlit-geolocation
 openpyxl
 opencv-python-headless
 torch
 torchvision
-
-openpyxl
+Pillow
