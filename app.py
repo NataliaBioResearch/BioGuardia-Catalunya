@@ -814,27 +814,174 @@ elif st.session_state.seccio_activa == "analisi":
         mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini_str) & (df_filtrat["data_utc"] <= d_fi_str))
         df_filtrat = df_filtrat[mask_data]
 
-        if epoques_sel and "estacio_any" in df_filtrat.columns:
-            noms_epoques = [e.split(" ")[-1] for e in epoques_sel]
-            df_filtrat = df_filtrat[df_filtrat["estacio_any"].astype(str).str.contains("|".join(noms_epoques), na=False)]
+        def calcular_pes_variable(df_in, col_nom, target="especie"):
+            """Calcula el pes explicatiu (V de Cramér, 0 a 1) d'una columna respecte a les espècies."""
+            sub = df_in[[col_nom, target]].dropna()
+            sub = sub[~sub[col_nom].astype(str).isin(["", "N/D", "None", "nan", "Desconeguda", "Sense dades"])]
+            if len(sub) < 5 or sub[col_nom].nunique() < 2:
+                return 0.0, "Sense pes", "#f1f5f9", "#475569", "⚪"
+            if sub[target].nunique() < 2:
+                freqs = sub[col_nom].value_counts(normalize=True)
+                v = float(freqs.iloc[0]) if len(freqs) > 0 else 0.0
+            else:
+                ct = pd.crosstab(sub[col_nom].astype(str), sub[target].astype(str))
+                obs = ct.values
+                n = obs.sum()
+                exp = np.outer(obs.sum(axis=1), obs.sum(axis=0)) / max(n, 1)
+                chi2 = np.sum((obs - exp) ** 2 / np.maximum(exp, 1e-9))
+                min_dim = max(1, min(ct.shape[0] - 1, ct.shape[1] - 1))
+                v = float(np.sqrt(chi2 / (n * min_dim)))
 
-        if perfil_seleccio == "Totes (excepte domèstiques)":
-            df_filtrat = df_filtrat[~df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
-        elif perfil_seleccio == "🛡️ Protegides / Amenaçades (UICN)":
-            df_filtrat = df_filtrat[df_filtrat["estat_uicn"].astype(str).str.contains("⚠️", na=False)]
-        elif perfil_seleccio == "🚨 Exòtiques / Invasores":
-            df_filtrat = df_filtrat[df_filtrat["estat_ecologic"].astype(str).str.contains("Invasora|Exòtica", na=False)]
-        elif perfil_seleccio == "🕊️ Migradores":
-            df_filtrat = df_filtrat[df_filtrat["fenologia"].astype(str).str.contains("Migradora|MIGRADORA", na=False)]
-        elif perfil_seleccio == "🏠 Només Domèstiques / Assilvestrades":
-            df_filtrat = df_filtrat[df_filtrat["estat_ecologic"].astype(str).str.contains("Domèstica", na=False)]
+            if v >= 0.30:
+                return round(v, 2), "Alt pes", "#dcfce7", "#166534", "🟢"
+            elif v >= 0.15:
+                return round(v, 2), "Moderat", "#fef3c7", "#92400e", "🟡"
+            return round(v, 2), "Baix pes", "#f1f5f9", "#475569", "⚪"
 
-        if filtre_estacio != "Totes":
-            df_filtrat = df_filtrat[df_filtrat["estacio"] == filtre_estacio]
-        if filtre_especie != "Totes":
-            df_filtrat = df_filtrat[df_filtrat["especie"] == filtre_especie]
+        with st.expander("Filtre avançat per metadades (detecció automàtica de pes en l'estudi)", expanded=False):
+            excloses = {
+                "fotograma", "notes", "lat", "lon", "gbif_key",
+                "data_utc", "hora_utc", "data_dt"
+            }
 
-        # 2. RESUM D'INDICADORS CLAU (Nets, sense textos tallats)
+            ETIQUETES_METADADES = {
+                "especie": "Espècie (Nom comú)",
+                "nom_cientific": "Nom científic",
+                "grup_taxonomic": "Grup taxonòmic",
+                "estat_uicn": "Estat de conservació (UICN)",
+                "estat_ecologic": "Estat ecològic (Autòctona / Invasora / Domèstica)",
+                "fenologia": "Fenologia de l'espècie",
+                "individu_id": "Individu identificat (Re-ID)",
+                "accio": "Comportament / Acció observada",
+                "trets_biologics": "Trets biològics i morfològics",
+                "agrupacio": "Agrupació social",
+                "edat_sexe": "Edat i sexe",
+                "estat_sanitari": "Estat sanitari",
+                "benestar_animal": "Benestar animal",
+                "estacio": "Estació de monitoratge",
+                "altitud_m": "Altitud (m s.n.m.)",
+                "entorn_osm": "Hàbitat i usos del sòl (OSM)",
+                "estat_terreny_sat": "Teledetecció satèl·lit (Paisatge / Cultiu / Reforestació)",
+                "estacio_any": "Època de l'any",
+                "franja_llum": "Franja de llum / Cicle circadiari",
+                "lluna_%": "Il·luminació lunar (%)",
+                "dia_setmana": "Dia de la setmana",
+                "tipus_dia": "Tipus de dia (Laborable / Cap de setmana)",
+                "context_humà": "Pressió humana i festius",
+                "temp_c": "Temperatura (°C)",
+                "humitat_%": "Humitat relativa (%)",
+                "pluja_mm": "Precipitació (mm)",
+                "vent_kmh": "Velocitat del vent (km/h)",
+                "pressio_hpa": "Pressió atmosfèrica (hPa)",
+                "fenomen_meteo": "Fenomen meteorològic",
+                "qualitat_aire": "Qualitat de l'aire (PM2.5 / PM10 / Pols / Pol·len)",
+                "sol_radiacio": "Humitat del sòl i radiació solar (Sequera / Desertització)",
+                "llindar_ambiental": "Superació de llindars ambientals",
+                "agents_externs": "Agents externs i trànsit aeri",
+                "pressions_regulacio": "Pressions i regulació territorial",
+                "sensor": "Tipus de sensor",
+                "freq_khz": "Freqüència acústica (kHz)",
+                "qualitat_prova": "Qualitat de la mostra",
+                "confianca_ia": "Confiança de la IA",
+                "validacio": "Estat de validació",
+                "visibilitat": "Visibilitat del registre"
+            }
+
+            meta_info = []
+            for col in df_filtrat.columns:
+                if col in excloses:
+                    continue
+                serie_neta = df_filtrat[col].dropna()
+                serie_neta = serie_neta[~serie_neta.astype(str).isin(["", "N/D", "None", "nan"])]
+                n_unics = serie_neta.nunique()
+                if n_unics < 2:
+                    continue
+
+                serie_num = pd.to_numeric(serie_neta, errors="coerce")
+                es_numerica = serie_num.notna().mean() > 0.8 and n_unics > 12
+
+                if es_numerica:
+                    df_tmp = df_filtrat.copy()
+                    df_tmp["_tram_tmp"] = pd.qcut(pd.to_numeric(df_tmp[col], errors="coerce"), q=3, labels=["Baix", "Mitjà", "Alt"], duplicates="drop").astype(str)
+                    v_score, nivell_txt, bg_col, txt_col, icona = calcular_pes_variable(df_tmp, "_tram_tmp")
+                else:
+                    v_score, nivell_txt, bg_col, txt_col, icona = calcular_pes_variable(df_filtrat, col)
+
+                etiqueta_neta = ETIQUETES_METADADES.get(col, col.replace("_", " ").capitalize())
+                meta_info.append({
+                    "col": col,
+                    "etiqueta": etiqueta_neta,
+                    "es_numerica": es_numerica,
+                    "v": v_score,
+                    "nivell": nivell_txt,
+                    "bg": bg_col,
+                    "fg": txt_col,
+                    "icona": icona,
+                    "opcio_menu": f"{icona} {etiqueta_neta} — {nivell_txt} (V={v_score})"
+                })
+
+            meta_info.sort(key=lambda x: x["v"], reverse=True)
+
+            if meta_info:
+                badges_html = " ".join([
+                    f"<span style='display:inline-block; background:{m['bg']}; color:{m['fg']}; "
+                    f"border:1px solid {m['fg']}33; padding:3px 9px; border-radius:12px; "
+                    f"font-size:0.80rem; font-weight:600; margin:2px 3px;'>"
+                    f"{m['etiqueta']} ({m['nivell']}: {m['v']})</span>"
+                    for m in meta_info
+                ])
+                st.markdown(
+                    f"<div style='margin-bottom:10px;'><small style='color:#475569;'>"
+                    f"<b>Rellevància detectada per variable (ordenat de major a menor pes explicatiu):</b></small><br>{badges_html}</div>",
+                    unsafe_allow_html=True
+                )
+
+                mapa_opcions = {m["opcio_menu"]: m for m in meta_info}
+                criteris_sel = st.multiselect(
+                    "Selecciona les variables que vols acotar (les més rellevants apareixen primer):",
+                    options=list(mapa_opcions.keys())
+                )
+
+                for op in criteris_sel:
+                    m = mapa_opcions[op]
+                    col_real = m["col"]
+                    st.markdown(
+                        f"<div style='background:{m['bg']}; color:{m['fg']}; padding:4px 10px; "
+                        f"border-radius:6px; font-size:0.85rem; font-weight:600; margin-top:6px;'>"
+                        f"Filtratge actiu: {m['etiqueta']} (Pes en l'estudi: {m['nivell']}, V={m['v']})</div>",
+                        unsafe_allow_html=True
+                    )
+                    if m.get("es_numerica"):
+                        vals_num = pd.to_numeric(df_filtrat[col_real], errors="coerce").dropna()
+                        if not vals_num.empty and vals_num.min() < vals_num.max():
+                            r_min, r_max = float(vals_num.min()), float(vals_num.max())
+                            rang_sel = st.slider(
+                                f"Rang de {m['etiqueta']}:",
+                                min_value=r_min,
+                                max_value=r_max,
+                                value=(r_min, r_max),
+                                key=f"slider_{col_real}",
+                                label_visibility="collapsed"
+                            )
+                            serie_col_num = pd.to_numeric(df_filtrat[col_real], errors="coerce")
+                            df_filtrat = df_filtrat[serie_col_num.between(rang_sel[0], rang_sel[1])]
+                    else:
+                        valors_unics = sorted([
+                            str(x) for x in df_filtrat[col_real].dropna().unique()
+                            if str(x).strip() not in ("", "N/D", "None", "nan")
+                        ])
+                        if valors_unics:
+                            seleccio_vals = st.multiselect(
+                                f"Valors de {m['etiqueta']}:",
+                                options=valors_unics,
+                                default=valors_unics,
+                                key=f"multifiltre_{col_real}",
+                                label_visibility="collapsed"
+                            )
+                            if seleccio_vals:
+                                df_filtrat = df_filtrat[df_filtrat[col_real].astype(str).isin(seleccio_vals)]
+
+                # 2. RESUM D'INDICADORS CLAU (Nets, sense textos tallats)
         total_reg = len(df_filtrat)
         n_solitari = df_filtrat["agrupacio"].astype(str).str.contains("Solitari", case=False, na=False).sum()
         pct_solitari = round((n_solitari / total_reg * 100), 1) if total_reg > 0 else 0.0
@@ -856,6 +1003,11 @@ elif st.session_state.seccio_activa == "analisi":
         dies_actius = max(1, (dates_valides.max() - dates_valides.min()).days + 1) if not dates_valides.empty else 1
         rai_100 = round((total_reg / dies_actius) * 100, 1) if total_reg > 0 else 0.0
 
+        # Variables resum derivades del filtratge dinàmic (eviten NameError a les sub-pestanyes i al dossier)
+        estacions_actives = df_filtrat["estacio"].dropna().unique().tolist() if "estacio" in df_filtrat.columns else []
+        filtre_estacio = estacions_actives[0] if len(estacions_actives) == 1 else "Totes"
+        perfil_seleccio = filtre_origen
+
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
         m2.metric("Índex RAI (100 dies)", f"{rai_100}", help=f"Calculat sobre {dies_actius} dies actius")
@@ -869,7 +1021,7 @@ elif st.session_state.seccio_activa == "analisi":
                 resum_alertes = " | ".join([msg.split(":")[0] for _, msg in alertes_globals])
                 st.warning(f"**Alertes actives ({len(alertes_globals)}):** {resum_alertes}. Consulta el detall complet a la pestanya *Alertes, Correlacions i Hipòtesis*.")
 
-        # 4. PESTANYES DE DETALL (Del més visual a l'exportació d'informes)
+        # 4. PESTANYES DE DETALL
         sub_tab1, sub_tab2, sub_tab3 = st.tabs([
             "🚨 Alertes, Correlacions i Hipòtesis",
             "📈 Gràfiques Bioclimàtiques i Individus",
@@ -877,6 +1029,13 @@ elif st.session_state.seccio_activa == "analisi":
         ])
 
         with sub_tab1:
+            if "estacio_any" in df_filtrat.columns and len(df_filtrat) >= 5:
+                dist_est = df_filtrat["estacio_any"].value_counts(normalize=True) * 100
+                est_top = dist_est.index[0]
+                pct_top = round(dist_est.iloc[0], 1)
+                if pct_top >= 45.0 and est_top != "Desconeguda":
+                    st.info(f"**Patró estacional significatiu detectat:** El **{pct_top}%** dels registres analitzats es concentren a **{est_top}**.")
+
             _, alertes_brot, esp_critiques = avaluar_emergencia_sanitaria_i_risc(df_filtrat)
             if alertes_brot:
                 for ab in alertes_brot:
