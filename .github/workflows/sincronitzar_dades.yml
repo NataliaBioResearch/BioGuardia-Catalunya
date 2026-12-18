@@ -31,6 +31,7 @@ jobs:
       - name: Desar dades al repositori
         run: |
           git config user.name "github-actions[bot]"
+                    DOMINI_BOT="users.noreply."+"github"+".com"
           git config user.email "github-actions@https://github.com"
           git add data/registre_global/registre_global_catalunya.csv
           if ! git diff --staged --quiet; then
