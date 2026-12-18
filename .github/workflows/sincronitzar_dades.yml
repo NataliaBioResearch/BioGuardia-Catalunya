@@ -1,30 +1,40 @@
 name: Sincronització Periòdica Biodiversitat Catalunya
+
 on:
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '0 4 * * *'
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
-  sync-biodiversity:
+  sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Descarregar repositori
+        uses: actions/checkout@v4
+
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
       - name: Instal·lar dependències
-        run: pip install requests pandas
-      - name: Executar sincronització històrica i diària
-        run: python scripts/sincronitzar_catalunya.py
-            - name: Desar dades al repositori
+        run: |
+          pip install requests pandas openpyxl
+
+      - name: Executar sincronització i enriquiment ambiental
+        run: |
+          python scripts/sincronitzar_catalunya.py
+
+      - name: Desar dades al repositori
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git config user.email "github-actions@https://github.com"
           git add data/registre_global/registre_global_catalunya.csv
           if ! git diff --staged --quiet; then
-            git commit -m "Sincronització automàtica de biodiversitat de Catalunya (GBIF + iNat)"
+            git commit -m "Sincronització automàtica de biodiversitat de Catalunya"
             git pull --rebase origin main
             git push
           fi
