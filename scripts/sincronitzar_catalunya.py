@@ -316,7 +316,7 @@ def obtenir_gbif_historic_catalunya(anys=None, limit_per_any=120):
 def completar_dades_ambientals_pendents(df, max_consultes=150):
     cache_meteo = {}
     consultes_fetes = 0
-    df_total = df_total.astype(object)
+    df = df.astype(object)
     for idx, row in df.iterrows():
         if str(row.get("temp_c", "N/D")) not in ("N/D", "nan", "", "None", "—"):
             continue
