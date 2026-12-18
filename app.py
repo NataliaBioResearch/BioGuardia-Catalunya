@@ -766,21 +766,39 @@ elif st.session_state.seccio_activa == "analisi":
 
         def calcular_pes_variable(df_in, col_nom, target="especie"):
             """Calcula el pes explicatiu (V de Cramér, 0 a 1) d'una columna respecte a les espècies."""
-            sub = df_in[[col_nom, target]].dropna()
-            sub = sub[~sub[col_nom].astype(str).isin(["", "N/D", "None", "nan", "Desconeguda", "Sense dades"])]
-            if len(sub) < 5 or sub[col_nom].nunique() < 2:
+            df_u = df_in.loc[:, ~df_in.columns.duplicated()]
+            if col_nom not in df_u.columns or target not in df_u.columns:
                 return 0.0, "Sense pes", "#f1f5f9", "#475569", "⚪"
-            if sub[target].nunique() < 2:
-                freqs = sub[col_nom].value_counts(normalize=True)
+            if col_nom == target:
+                freqs = df_u[col_nom].dropna().value_counts(normalize=True)
+                v = round(float(1.0 - freqs.iloc[0]), 2) if len(freqs) > 1 else 0.0
+                return max(v, 0.35), "Alt pes", "#dcfce7", "#166534", "🟢"
+
+            sub = df_u[[col_nom, target]].dropna()
+            s_col = sub.iloc[:, 0].astype(str)
+            s_tgt = sub.iloc[:, 1].astype(str)
+            mask_valid = ~s_col.isin(["", "N/D", "None", "nan", "Desconeguda", "Sense dades"])
+            s_col, s_tgt = s_col[mask_valid], s_tgt[mask_valid]
+
+            if len(s_col) < 5 or int(s_col.nunique()) < 2:
+                return 0.0, "Sense pes", "#f1f5f9", "#475569", "⚪"
+            if int(s_tgt.nunique()) < 2:
+                freqs = s_col.value_counts(normalize=True)
                 v = float(freqs.iloc[0]) if len(freqs) > 0 else 0.0
             else:
-                ct = pd.crosstab(sub[col_nom].astype(str), sub[target].astype(str))
+                ct = pd.crosstab(s_col, s_tgt)
                 obs = ct.values
                 n = obs.sum()
                 exp = np.outer(obs.sum(axis=1), obs.sum(axis=0)) / max(n, 1)
                 chi2 = np.sum((obs - exp) ** 2 / np.maximum(exp, 1e-9))
                 min_dim = max(1, min(ct.shape[0] - 1, ct.shape[1] - 1))
                 v = float(np.sqrt(chi2 / (n * min_dim)))
+
+            if v >= 0.30:
+                return round(v, 2), "Alt pes", "#dcfce7", "#166534", "🟢"
+            elif v >= 0.15:
+                return round(v, 2), "Moderat", "#fef3c7", "#92400e", "🟡"
+            return round(v, 2), "Baix pes", "#f1f5f9", "#475569", "⚪"
 
             if v >= 0.30:
                 return round(v, 2), "Alt pes", "#dcfce7", "#166534", "🟢"
