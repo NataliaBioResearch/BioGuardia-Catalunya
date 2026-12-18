@@ -1,6 +1,6 @@
 # BioGuardia Catalunya: Plataforma Multimodal d'Intel·ligència Artificial i Integració de Dades per al Bioseguiment Aplicat
 
-**Projecte Final de Machine Learning**  
+**Projecte Final de Machine Learning i Xarxes Neuronals**  
 **Autora:** Natàlia Ràfols  
 **Data:** Desembre 2026  
 **Repositori GitHub:** `https://github.com/NataliaBioResearch/BioGuardia-Catalunya`  
@@ -69,55 +69,51 @@ Per avaluar objectivament el rendiment sobre un conjunt de validació anotat man
 
 ---
 
-## 3. Execució Tècnica i Resultats
+## 3. Metodologia, Arquitectura i Justificació Tècnica
 
-### 3.1 Plataforma Interactiva i Valor Aplicat per al Bioseguiment
+### 3.1. Justificació de l'Enfocament Multimodal i Baselines
+* **Problema de l'enfocament unimodal tradicional:** Les xarxes convolucionals (CNN) clàssiques aplicades exclusivament a fotogrames aïllats pateixen altes taxes d'error davant camuflatge, visió nocturna infraroja (IR) o espècies identificables només pel cant o ultrasò.
+* **Baseline establert (Mode Offline / Edge):** Xarxa convolucional lleugera **MobileNetV3-Small** preentrenada (ImageNet) executada en local. Serveix com a referència mínima de rendiment sense connectivitat i com a filtre previ (*Cascada Edge → Núvol*) per descartar clips buits moguts pel vent o la pluja.
+* **Arquitectura Principal (Mode Online Multimodal):** Integració d'un **Transformer Multimodal (Gemini 3.5 Flash)** capaç de processar simultàniament seqüències de vídeo, espectrogrames/àudio natiu, lectura OCR de metadades incrustades i detecció anònima de presència humana (RGPD).
+* **Model Predictiu Tabular (Bioclimatologia):** Comparativa entre un model lineal base (*Logistic Regression*), un conjunt d'arbres (*Random Forest*) i una xarxa neuronal multicapa (**MLP Classifier** amb capes ocultes `(64, 32)` i activació `ReLU`) per predir probabilitat d'activitat segons variables horàries i meteorològiques.
 
-L'aplicació s'ha desenvolupat de forma modular (`app.py` i `core/connectors.py`), s'ha desplegat a **Streamlit Cloud** i incorpora una interfície optimitzada amb **sub-pestanyes analítiques**, **4 perfils de columnes visibles** i **validació massiva**:
+### 3.2. Estratègia de Validació i Prevenció de Data Leakage
+* **Aïllament del conjunt de prova (Ground Truth):** Els 12 clips multimodals de camp (Serralada de Marina) es mantenen estrictament aïllats com a *test set* final per avaluar el rendiment real sense ajustos sobre aquestes mostres.
+* **Validació Creuada Estratificada (5-Fold CV):** Per a la modelització bioclimàtica tabular, s'aplica *Stratified 5-Fold Cross-Validation* encapsulant l'escalat de variables (`StandardScaler`) dins de cada *pipeline* de validació per garantir **zero *data leakage*** entre entrenament i validació.
+* **Normalització Espaciotemporal (UTC):** Totes les captures locals es converteixen de la zona horària local (`Europe/Madrid`) a temps universal coordinat (**UTC**) abans de creuar-les amb APIs externes (Open-Meteo, CAMS Air Quality, OpenStreetMap, GBIF i OpenAlex).
 
-* **Mapes de calor de risc i alertes epidemiològiques:** Superposa una capa de calor (*Heatmap*) sobre el mapa satèl·lit per localitzar focus crítics (invasores, patologies, baix benestar i pressió viària/ambiental), dispara **alertes epidemiològiques o de plaga** (<15 dies) vinculades a **OpenAlex**, calcula correlacions multivariants ($r$) i formula hipòtesis ecològiques.
-* **Gestió de privacitat i protecció de dades sensibles:** Permet treballar amb estudis en mode **🔒 Privat** o **🌐 Compartit** fila per fila, anonimitza persones mitjançant visió per computador (*OpenCV* RGPD) i aplica **enmascarament espacial (~1 km)** en exportar cites d'espècies amenaçades (UICN) o confidencials.
-* **Indicadors ecològics i estàndards FAIR:** Càlcul automàtic de l'**Índex de diversitat de Shannon (H')**, **Índex d'Abundància Relativa (RAI per 100 dies actius)**, **taxa de reproducció (% cries)**, historial de recaptures per **`individu_id`** i exportació directa a **CSV, Excel, Darwin Core (GBIF), Camtrap DP** (Bubnicki et al., 2024) i **Dossier Científic**.
-
-![Figura 1. Plataforma BioGuardia Catalunya: deteccions multimodals, fotogrames, ona sonora i alertes desplegables](docs/img/captura_app_deteccions.png)
-
-### 3.2 Resultats Experimentals: Baselines vs. Transformer Multimodal
-
-Els resultats obtinguts al Jupyter Notebook d'avaluació (`notebooks/avaluacio_models.ipynb`) sobre el conjunt de validació són els següents:
-
-| Model / Arquitectura | Accuracy (%) | Precision (Weighted) | Recall (Weighted) | F1-Score (Weighted) | F1-Score (Macro) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Baseline 1: Dummy (Classe Majoritària)** | 16,7% | 0,028 | 0,167 | 0,048 | 0,032 |
-| **Baseline 2: CNN Edge (MobileNetV3)** | 41,7% | 0,417 | 0,417 | 0,417 | 0,389 |
-| **Model Principal: Transformer Multimodal** | **91,7%** | **0,917** | **0,917** | **0,917** | **0,889** |
-
-L'increment de **+50,0 punts percentuals d'Accuracy** respecte a la CNN clàssica s'explica per tres factors: (1) la capacitat de reconèixer espècies únicament pel cant (*Merla*), (2) l'eliminació correcta de seqüències de soroll ambiental i (3) la comprensió de la morfologia i el moviment en visió nocturna infraroja.
-
-![Figura 2. Avaluació experimental: comparativa d'Accuracy i matrius de confusió](docs/img/captura_notebook_metrics.png)
-
-### 3.3 Validació Creuada del Model Predictiu Bioclimàtic
-
-En l'avaluació mitjançant *Stratified 5-Fold Cross-Validation* per predir l'activitat de fauna segons variables ambientals (`hora_utc`, `temp_c`, `humitat_%`), el **Random Forest** i la **Xarxa Neuronal (MLP)** assoleixen un F1-score mitjà superior a **0,88** (enfront del 0,33 del *baseline* de freqüència), confirmant la forta especialització circadiana i tèrmica de la comunitat mediterrània estudiada.
-
-![Figura 3. Anàlisi bioclimàtica, estructura d'edats i evolució poblacional](docs/img/captura_app_bioclima.png)
+### 3.3. Justificació de Mètriques d'Avaluació
+* **F1-Score Macro (Mètrica Principal):** Atès el fort desequilibri natural de classes (*class imbalance*) entre espècies molt freqüents (senglar, guineu) i espècies rares o amenaçades, l'*Accuracy* global pot emmascarar errors en les classes minoritàries. L'**F1-Macro** pondera per igual cada espècie.
+* **Precisió, Recall i ROC-AUC:** Es reporten per avaluar el compromís entre falses alarmes i deteccions perdudes, especialment crític en espècies exòtiques invasores o alertes sanitàries.
+* **Associació Estadística de Metadades (V de Cramér):** En l'exploració dinàmica de l'aplicació, el sistema calcula automàticament la **V de Cramér** ($V \in [0, 1]$) entre cada columna ambiental/antròpica (temperatura, pols sahariana, pol·len, usos del sòl, context festiu) i les espècies observades, prioritzant visualment les variables amb pes explicatiu significatiu ($V \ge 0,30$).
 
 ---
 
-## 4. Anàlisi Crítica, Limitacions i Evolució Tècnica
+## 4. Resultats, Anàlisi Crítica i Conclusions
 
-### 4.1 Anàlisi d'Errors i Casos Límits
+### 4.1. Resultats Experimentals Comparatius
 
-L'anàlisi detallada de les matrius de confusió revela patrons d'error diferenciats segons l'arquitectura:
+| Arquitectura / Model | Modalitat | Accuracy | F1-Score Macro | Latència mitjana |
+| :--- | :--- | :---: | :---: | :---: |
+| **Baseline (MobileNetV3-Small)** | Visió (Fotograma) | 41,7 % | 0,362 | ~0,15 s / frame |
+| **Transformer Multimodal (Gemini 3.5)** | Vídeo + Àudio + OCR | **91,7 %** | **0,889** | ~2,80 s / clip |
+| **MLP Neural Network (5-Fold CV)** | Tabular Bioclimàtic | 86,7 % | 0,854 | <0,02 s / registre |
 
-* **Errors del Baseline CNN:** Confon sistemàticament la **geneta** (*Genetta genetta*) en blanc i negre nocturn amb un **gat domèstic** (*tabby cat*), i intercanvia mustèlids similars (**fagina** vs. **mostela**) en no disposar de referència d'escala ni de moviment temporal.
-* **Errors del Transformer Multimodal:** L'únic error registrat en el conjunt de validació es produeix en captures nocturnes en infrarojos amb **desplaçament molt ràpid (*motion blur*)**, on un teixó desenfocat s'ha classificat com a fagina.
-* **Reptes en bioacústica ultrasònica:** En gravacions estàndard (44,1/48 kHz), els ultrasons d'ecolocalització dels quiròpters (>25 kHz) queden fora de l'espectre audible convencional; la seva identificació requereix espectrogrames d'alta freqüència o arxius processats per expansió de temps (*Time Expansion 10x*).
+* **Impacte de la fusió multimodal:** La incorporació de l'àudio natiu i el context temporal permet classificar correctament espècies invisibles a la càmera (rapinyaires nocturns i ocells forestals) on el *baseline* visual falla sistemàticament.
+* **Enriquiment ambiental automatitzat:** El creuament amb l'API atmosfèrica CAMS/Open-Meteo incorpora variables de partícules químiques ($\text{PM}_{2.5}, \text{PM}_{10}, \text{NO}_2$), intrusions de **pols sahariana** (`dust`) i concentració de **pol·len** mediterrani, permetent detectar anomalies d'activitat vinculades a episodis ambientals extrems.
 
-### 4.2 Limitacions del Sistema i Línies de Millora Implementades
+### 4.2. Anàlisi Crítica d'Errors i Limitacions
+* **Cas de fallada analitzat (`seq_10_nit_borros`):** L'únic error del model multimodal es produeix en una gravació nocturna amb il·luminació infraroja (IR) en blanc i negre i fort desenfocament per moviment (*motion blur*), on el sistema confon un teixó (*Meles meles*) amb una fagina (*Martes foina*) per la pèrdua de contrast facial.
+* **Limitacions físiques dels sensors d'àudio:** Els micròfons estàndard de càmeres de trampeig (mostreig a 44,1–48 kHz) tallen el senyal per sobre de 22–24 kHz, limitant la identificació precisa de quiròpters que emeten ultrasons per sobre dels 35 kHz si no es disposa de detectors ultrasònics dedicats.
+* **Dependència de connectivitat i cost d'inferència:** El mode multimodal principal requereix connexió al núvol i presenta una latència superior (~2,8 s), fet que es mitiga mitjançant el mode híbrid en cascada (*Edge → Núvol*).
 
-1. **Optimització de latència i cost en campanyes massives:** El **Mode Híbrid en Cascada (`Edge → Núvol`)** ja operatiu filtra localment amb `MobileNetV3` (~0,15 s) els fotogrames buits abans d'invocar l'API multimodal (~2,8 s).
-2. **Actualització normativa dinàmica i literatura científica:** La consulta en línia a **GBIF**, **iNaturalist** (per data de captura) i **OpenAlex** manté actualitzats els estatus de protecció, invasores i literatura sobre brots sanitaris o plagues sense dependre de llistes estàtiques.
-3. **Evolució futura:** Integració nativa de classificadors acústics específics per a ultrasons de quiròpters (*Tadarida* / *SonoBat*) i validació amb campanyes de camp multi-estació a llarg termini.
+### 4.3. Conclusions i Vies de Millora
+* **Significat en context:** Un pipeline multimodal que combina visió, bioacústica i enriquiment ambiental automatitzat (estandarditzat en **Darwin Core / GBIF** i **Camtrap DP**) redueix dràsticament la revisió manual de falsos positius i transforma dades brutes de camp en indicadors ecològics accionables.
+* **Pròxims passos (Vies de millora):**
+  1. **Destil·lació i Fine-Tuning Local (LoRA):** Entrenar un model lleuger (p. ex. *MobileNetV4* o *EfficientNet* quantitzat en INT8) sobre les deteccions validades pel sistema per assolir >80 % d'*Accuracy* en mode 100 % *offline*.
+  2. **Millora en visió nocturna:** Incorporar augmentació de dades sintètica amb *motion blur* i escala de grisos IR per reduir la confusió entre mustèlids nocturns.
+  3. **Desplegament en temps real (MQTT / LoRaWAN):** Connectar la sortida del filtre *Edge* amb alertes immediates per a gestors del territori davant espècies invasores o brots sanitaris.
+
 
 ---
 
