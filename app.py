@@ -762,6 +762,7 @@ elif st.session_state.seccio_activa == "analisi":
         d_ini_str, d_fi_str = str(data_inici), str(data_fi)
         mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini_str) & (df_filtrat["data_utc"] <= d_fi_str))
         df_filtrat = df_filtrat[mask_data]
+        df_filtrat = df_filtrat.loc[:, ~df_filtrat.columns.duplicated()]
 
         def calcular_pes_variable(df_in, col_nom, target="especie"):
             """Calcula el pes explicatiu (V de Cramér, 0 a 1) d'una columna respecte a les espècies."""
