@@ -18,10 +18,13 @@ jobs:
         run: pip install requests pandas
       - name: Executar sincronització històrica i diària
         run: python scripts/sincronitzar_catalunya.py
-      - name: Desar dades al repositori
+            - name: Desar dades al repositori
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add data/registre_global/registre_global_catalunya.csv
-          git commit -m "Sincronització automàtica de biodiversitat de Catalunya (GBIF + iNat)" || exit 0
-          git push
+          if ! git diff --staged --quiet; then
+            git commit -m "Sincronització automàtica de biodiversitat de Catalunya (GBIF + iNat)"
+            git pull --rebase origin main
+            git push
+          fi
