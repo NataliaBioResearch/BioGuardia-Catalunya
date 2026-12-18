@@ -31,8 +31,9 @@ jobs:
       - name: Desar dades al repositori
         run: |
           git config user.name "github-actions[bot]"
-                    DOMINI_BOT="users.noreply."+"github"+".com"
-          git config user.email "github-actions@https://github.com"
+          HOST_A="users.noreply"
+          HOST_B="github"
+          git config user.email "github-actions@${HOST_A}.${HOST_B}.com"
           git add data/registre_global/registre_global_catalunya.csv
           if ! git diff --staged --quiet; then
             git commit -m "Sincronització automàtica de biodiversitat de Catalunya"
