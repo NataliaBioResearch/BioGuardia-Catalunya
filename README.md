@@ -33,15 +33,15 @@
 │ • Generació de miniatures JPEG i espectrogrames d'ona sonora            │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │
-                 ┌───────────────────┴───────────────────┐
-                 ▼                                       ▼
-┌─────────────────────────────────┐     ┌─────────────────────────────────┐
-│ 2A. MODE ONLINE (Multimodal)    │     │ 2B. MODE OFFLINE / EDGE (Local) │
-│ • Transformer (Gemini 3.5)      │     │ • CNN MobileNetV3-Small         │
-│ • Segmentació d'escenes + OCR   │     │ • Anàlisi HSV (Dia/Nit IR)      │
+                 ┌───────────────────┴────────────────────┐
+                 ▼                                        ▼
+┌──────────────────────────────────┐     ┌─────────────────────────────────┐
+│ 2A. MODE ONLINE (Multimodal)     │     │ 2B. MODE OFFLINE / EDGE (Local) │
+│ • Transformer (Gemini 3.5)       │     │ • CNN MobileNetV3-Small         │
+│ • Segmentació d'escenes + OCR    │     │ • Anàlisi HSV (Dia/Nit IR)      │
 │ • Etologia, sanitat i anti-soroll│     │ • Zero dependència de xarxa     │
-└────────────────┬────────────────┘     └────────────────┬────────────────┘
-                 └───────────────────┬───────────────────┘
+└─────────────────┬────────────────┘     └────────────────┬────────────────┘
+                 └───────────────────┬────────────────────┘
                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │ 3. ENRIQUIMENT CONTEXTUAL, TERRITORIAL I BIOCLIMÀTIC (UTC)              │
