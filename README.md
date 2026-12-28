@@ -66,6 +66,10 @@
 * **Anàlisi Bioclimàtica i Pressió Antròpica:** Corbes d'activitat segons temperatura, pressió atmosfèrica, qualitat de l'aire, boira/pluja, trànsit aeri/drons, vedes de caça/pesca i esdeveniments locals.
 * **Validació Experta (*Human-in-the-loop*) i Estàndards FAIR:** Taula editable amb **4 perfils de vista**, validació massiva, gestió **Privat vs. Compartit**, enmascarament espacial (~1 km) i exportació a **Darwin Core (GBIF)** i **Camtrap DP**.
 
+### Criteri per a les dades importades
+
+Les cites importades d'iNaturalist i GBIF conserven la seva procedència, però no s'interpreten com a deteccions fetes o validades per BioGuardia. Conducta, nombre d'individus, sexe/edat, salut, benestar i fenologia queden com a no documentats si la font no els proporciona; l'estat ecològic o UICN no s'assumeix a partir de l'absència d'una alerta. Les hores només es converteixen a UTC quan la marca d'origen inclou una zona horària; sense hora fiable, no s'atribueix meteorologia horària.
+
 ---
 
 ## 📁 Estructura del Repositori

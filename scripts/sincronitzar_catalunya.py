@@ -1,5 +1,6 @@
 import os
 import math
+import re
 import requests
 import pandas as pd
 from datetime import datetime, timezone
@@ -49,6 +50,81 @@ INVASORES_CAT = {
     "Vespa velutina", "Cortaderia selloana", "Carpobrotus edulis", "Ailanthus altissima"
 }
 
+def normalitzar_moment_utc(marca_temps):
+    """Converteix marques ISO amb zona horària a UTC; no inventa hora si manca."""
+    if not marca_temps:
+        return "Sense data", "N/D"
+    text = str(marca_temps).strip()
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text[:10], "N/D"
+    if dt.tzinfo is None:
+        return dt.strftime("%Y-%m-%d"), "N/D"
+    dt_utc = dt.astimezone(timezone.utc)
+    return dt_utc.strftime("%Y-%m-%d"), dt_utc.strftime("%H:%M")
+
+
+def normalitzar_registres_externs(df):
+    """Retira atributs no observats que s'havien assignat a cites importades."""
+    df = df.astype(object)
+    notes = df["notes"].astype(str)
+    mask_inat = notes.str.contains(r"iNat ID:", regex=True, na=False)
+    mask_gbif = notes.str.contains("Dataset GBIF", regex=False, na=False)
+    mask_extern = mask_inat | mask_gbif
+    if not mask_extern.any():
+        return df
+    qualitat = df["qualitat_prova"].astype(str)
+    mask_legacy = mask_extern & ~qualitat.isin([
+        "iNaturalist · grau Research",
+        "GBIF · qualitat segons proveïdor"
+    ])
+
+    camps_no_observats = {
+        "freq_khz": "N/D",
+        "estat_terreny_sat": "N/D",
+        "trets_biologics": "No documentats a la font",
+        "accio": "No documentada a la font",
+        "agrupacio": "No documentada a la font",
+        "edat_sexe": "No documentats a la font",
+        "estat_sanitari": "No avaluat",
+        "benestar_animal": "No avaluat",
+        "fenologia": "No avaluada",
+        "confianca_ia": "No és una predicció d'IA",
+        "franja_llum": "No determinada",
+        "temp_c": "N/D",
+        "humitat_%": "N/D",
+        "pluja_mm": "N/D",
+        "vent_kmh": "N/D",
+        "pressio_hpa": "N/D",
+        "fenomen_meteo": "N/D",
+        "qualitat_aire": "N/D",
+        "sol_radiacio": "N/D",
+        "agents_externs": "N/D",
+        "llindar_ambiental": "N/D"
+    }
+    for columna, valor in camps_no_observats.items():
+        if columna in df.columns:
+            df.loc[mask_legacy, columna] = valor
+    df.loc[mask_legacy, "hora_utc"] = "N/D"
+    df.loc[mask_legacy, "lluna_%"] = "N/D"
+    df.loc[mask_legacy, "validacio"] = "⏳ Pendent"
+    df.loc[mask_legacy, "notes"] = (
+        df.loc[mask_legacy, "notes"].astype(str)
+        + " | Data segons font; hora i fus horari no recuperables de la còpia anterior"
+    )
+    df.loc[mask_inat, "qualitat_prova"] = "iNaturalist · grau Research"
+    df.loc[mask_gbif, "qualitat_prova"] = "GBIF · qualitat segons proveïdor"
+
+    if "estat_uicn" in df.columns:
+        df.loc[mask_legacy, "estat_uicn"] = "⚪ Estat UICN no verificat"
+    if "estat_ecologic" in df.columns:
+        df.loc[mask_legacy, "estat_ecologic"] = "⚪ Origen no verificat"
+        possibles_invasores = mask_legacy & df["nom_cientific"].isin(INVASORES_CAT)
+        df.loc[possibles_invasores, "estat_ecologic"] = "⚠️ Possible invasora (catàleg BioGuardia)"
+    return df
+
+
 def calcular_lluna_aprox(data_str):
     try:
         dt = datetime.strptime(str(data_str)[:10], "%Y-%m-%d")
@@ -67,7 +143,7 @@ def deduir_franja_llum(hora_str):
             return "🌅 Crepuscle"
         return "🌑 Nit"
     except Exception:
-        return "☀️ Dia"
+        return "No determinada"
 
 def obtenir_paquet_ambiental_complet(lat, lon, data_str, hora_str="12:00", cache_meteo=None):
     if cache_meteo is None:
@@ -191,53 +267,52 @@ def obtenir_inaturalist_historic_i_recent(pagines=3, per_pagina=50):
                 data_obs = obs.get("observed_on")
                 if not coords or len(coords) != 2 or not data_obs:
                     continue
+                data_utc, hora_utc = normalitzar_moment_utc(obs.get("time_observed_at") or data_obs)
                 taxon = obs.get("taxon") or {}
                 nom_cien = taxon.get("name") or "Indeterminat"
                 nom_comu = NOMS_CATALANS.get(nom_cien) or taxon.get("preferred_common_name") or nom_cien
                 es_inv = taxon.get("introduced") or (nom_cien in INVASORES_CAT)
                 te_so = len(obs.get("sounds") or []) > 0
                 foto_url = obs["photos"][0].get("url", "").replace("square", "medium") if obs.get("photos") else ""
-                hora_obs = "12:00"
-                if obs.get("time_observed_at") and "T" in str(obs["time_observed_at"]):
-                    hora_obs = str(obs["time_observed_at"]).split("T")[1][:5]
+                hora_obs = hora_utc
 
                 files.append({
                     "fotograma": foto_url,
-                    "validacio": "✅ Validat",
+                    "validacio": "⏳ Pendent",
                     "visibilitat": "🌐 Compartit (Xarxa Comuna)",
-                    "qualitat_prova": "🟢 Alta (Xarxa Pública CAT)",
+                    "qualitat_prova": "iNaturalist · grau Research",
                     "estacio": f"iNat CAT · {obs.get('place_guess') or 'Catalunya'}",
                     "lat": round(float(coords[1]), 5),
                     "lon": round(float(coords[0]), 5),
                     "altitud_m": "N/D",
                     "entorn_osm": "Catalunya (Sincronització Automàtica)",
                     "estat_terreny_sat": "Cobertura territorial verificada",
-                    "data_utc": str(data_obs)[:10],
+                    "data_utc": data_utc,
                     "hora_utc": hora_obs,
                     "especie": nom_comu,
                     "nom_cientific": nom_cien,
                     "gbif_key": "N/D",
                     "grup_taxonomic": taxon.get("iconic_taxon_name") or "Biodiversitat",
-                    "estat_uicn": "⚠️ Amenaçada (UICN)" if taxon.get("threatened") else "🟢 Risc mínim / Sense amenaça",
+                    "estat_uicn": "⚠️ Amenaçada (iNaturalist)" if taxon.get("threatened") else "⚪ Estat UICN no verificat",
                     "individu_id": "Sense ID",
-                    "freq_khz": "Bioacústica pública" if te_so else "N/D",
-                    "trets_biologics": "Registre públic verificat",
-                    "accio": "Vocalitza / So enregistrat" if te_so else "Observació directa",
-                    "agrupacio": "Solitari (1 ind.)",
+                    "freq_khz": "N/D",
+                    "trets_biologics": "No documentats a la font",
+                    "accio": "No documentada a la font",
+                    "agrupacio": "No documentada a la font",
                     "edat_sexe": "Indeterminat",
-                    "estat_sanitari": "✅ Sa / Normal",
-                    "benestar_animal": "😌 Conducta natural / Relaxat",
-                    "estat_ecologic": f"🚨 Invasora ({nom_comu} (Invasora))" if es_inv else "✅ Autòctona",
-                    "fenologia": "⚠️ Espècie exòtica invasora" if es_inv else "Dins de temporada habitual",
+                    "estat_sanitari": "No avaluat",
+                    "benestar_animal": "No avaluat",
+                    "estat_ecologic": f"⚠️ Introduïda (iNaturalist)" if taxon.get("introduced") else ("✅ Autòctona (iNaturalist)" if taxon.get("native") else ("⚠️ Possible invasora (catàleg BioGuardia)" if es_inv else "⚪ Origen no verificat")),
+                    "fenologia": "⚪ No avaluada",
                     "sensor": "🎙️ Bioacústica Pública (iNat CAT)" if te_so else "📷 Xarxa Pública (iNaturalist CAT)",
-                    "confianca_ia": "Alta",
+                    "confianca_ia": "No és una predicció d'IA",
                     "franja_llum": deduir_franja_llum(hora_obs),
                     "temp_c": "N/D", "humitat_%": "N/D", "pluja_mm": "N/D", "vent_kmh": "N/D",
                     "pressio_hpa": "N/D", "fenomen_meteo": "N/D", "lluna_%": calcular_lluna_aprox(data_obs),
                     "qualitat_aire": "N/D", "sol_radiacio": "N/D",
-                    "agents_externs": "🟢 Sense pertorbacions aèries/externes",
+                    "agents_externs": "N/D",
                     "pressions_regulacio": "🛡️ Registre xarxa ciutadana",
-                    "llindar_ambiental": "🟢 DINS DE LLINDAR AMBIENTAL PERMÈS",
+                    "llindar_ambiental": "N/D",
                     "notes": f"Sincronitzat automàticament (iNat ID: {obs.get('id')})"
                 })
         except Exception as e:
@@ -260,7 +335,7 @@ def obtenir_gbif_historic_catalunya(anys=None, limit_per_any=120):
         try:
             res = requests.get(url, params=params, timeout=15).json()
             for occ in res.get("results", []):
-                data_raw = str(occ.get("eventDate", ""))[:10]
+                data_raw, hora_utc = normalitzar_moment_utc(occ.get("eventDate") or "")
                 nom_cien = occ.get("species")
                 if not nom_cien or occ.get("decimalLatitude") is None or len(data_raw) < 10:
                     continue
@@ -268,13 +343,12 @@ def obtenir_gbif_historic_catalunya(anys=None, limit_per_any=120):
                 es_inv = nom_cien in INVASORES_CAT
                 media = occ.get("media") or []
                 foto_url = media[0].get("identifier", "") if media else ""
-                es_so = any("Sound" in str(m.get("type", "")) for m in media)
 
                 files.append({
                     "fotograma": foto_url,
-                    "validacio": "✅ Validat",
+                    "validacio": "⏳ Pendent",
                     "visibilitat": "🌐 Compartit (Xarxa Comuna)",
-                    "qualitat_prova": "🟢 Alta (GBIF CAT)",
+                    "qualitat_prova": "GBIF · qualitat segons proveïdor",
                     "estacio": f"GBIF · {occ.get('municipality') or occ.get('stateProvince') or 'Catalunya'}",
                     "lat": round(float(occ["decimalLatitude"]), 5),
                     "lon": round(float(occ["decimalLongitude"]), 5),
@@ -282,31 +356,31 @@ def obtenir_gbif_historic_catalunya(anys=None, limit_per_any=120):
                     "entorn_osm": "Catalunya (Repositori GBIF)",
                     "estat_terreny_sat": "Cobertura territorial verificada",
                     "data_utc": data_raw,
-                    "hora_utc": "12:00",
+                    "hora_utc": hora_utc,
                     "especie": nom_comu,
                     "nom_cientific": nom_cien,
                     "gbif_key": f"GBIF:{occ.get('speciesKey')}" if occ.get("speciesKey") else "N/D",
                     "grup_taxonomic": occ.get("kingdom") or "Biodiversitat",
-                    "estat_uicn": "🟢 Risc mínim / Sense amenaça",
+                    "estat_uicn": "⚪ Estat UICN no verificat",
                     "individu_id": "Sense ID",
-                    "freq_khz": "Bioacústica GBIF" if es_so else "N/D",
-                    "trets_biologics": "Cita científica / Oficial",
-                    "accio": "Registre acústic" if es_so else "Cita oficial / Històrica",
-                    "agrupacio": "Solitari (1 ind.)",
+                    "freq_khz": "N/D",
+                    "trets_biologics": "No documentats a la font",
+                    "accio": "No documentada a la font",
+                    "agrupacio": "No documentada a la font",
                     "edat_sexe": "Indeterminat",
-                    "estat_sanitari": "✅ Sa / Normal",
-                    "benestar_animal": "😌 Conducta natural / Relaxat",
-                    "estat_ecologic": f"🚨 Invasora ({nom_comu} (Invasora))" if es_inv else "✅ Autòctona",
-                    "fenologia": "⚠️ Espècie exòtica invasora" if es_inv else "Dins de temporada habitual",
+                    "estat_sanitari": "No avaluat",
+                    "benestar_animal": "No avaluat",
+                    "estat_ecologic": f"⚠️ Possible invasora (catàleg BioGuardia)" if es_inv else "⚪ Origen no verificat",
+                    "fenologia": "⚪ No avaluada",
                     "sensor": "🌐 Repositori GBIF Catalunya (BDBC/ICO/CSIC)",
-                    "confianca_ia": "Alta",
-                    "franja_llum": "☀️ Dia",
+                    "confianca_ia": "No és una predicció d'IA",
+                    "franja_llum": deduir_franja_llum(hora_utc),
                     "temp_c": "N/D", "humitat_%": "N/D", "pluja_mm": "N/D", "vent_kmh": "N/D",
                     "pressio_hpa": "N/D", "fenomen_meteo": "N/D", "lluna_%": calcular_lluna_aprox(data_raw),
                     "qualitat_aire": "N/D", "sol_radiacio": "N/D",
-                    "agents_externs": "🟢 Sense pertorbacions aèries/externes",
+                    "agents_externs": "N/D",
                     "pressions_regulacio": "🛡️ Repositori científic",
-                    "llindar_ambiental": "🟢 DINS DE LLINDAR AMBIENTAL PERMÈS",
+                    "llindar_ambiental": "N/D",
                     "notes": f"Dataset GBIF ({any_q}): {occ.get('datasetName') or occ.get('institutionCode') or 'GBIF.es'}"
                 })
         except Exception as e:
@@ -320,11 +394,13 @@ def completar_dades_ambientals_pendents(df, max_consultes=150):
     for idx, row in df.iterrows():
         if str(row.get("temp_c", "N/D")) not in ("N/D", "nan", "", "None", "—"):
             continue
+        hora_v = str(row.get("hora_utc", ""))
+        if not re.fullmatch(r"\d{2}:\d{2}", hora_v):
+            continue
         try:
             lat_v = float(row["lat"])
             lon_v = float(row["lon"])
             data_v = str(row["data_utc"])[:10]
-            hora_v = str(row.get("hora_utc", "12:00"))
             if len(data_v) < 10 or data_v == "Sense data":
                 continue
         except Exception:
@@ -356,7 +432,8 @@ if __name__ == "__main__":
         if col not in df_total.columns:
             df_total[col] = "N/D"
 
-    df_total = df_total[COLUMNES].drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="first")
+    df_total = normalitzar_registres_externs(df_total[COLUMNES])
+    df_total = df_total.drop_duplicates(subset=["estacio", "data_utc", "nom_cientific", "lat", "lon"], keep="last")
     df_total["especie"] = df_total.apply(lambda r: NOMS_CATALANS.get(r["nom_cientific"], r["especie"]), axis=1)
     df_total = completar_dades_ambientals_pendents(df_total, max_consultes=150)
 
