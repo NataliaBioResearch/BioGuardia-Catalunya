@@ -10,6 +10,7 @@ from datetime import datetime
 from streamlit_geolocation import streamlit_geolocation
 from core.connectors import (
     extreure_data_hora_clip,
+    extreure_ubicacio_clip,
     convertir_local_a_utc,
     normalitzar_nom_catala,
     obtenir_gbif_taxon_key,
@@ -240,7 +241,9 @@ if "soroll_descartat" not in st.session_state:
     st.session_state.soroll_descartat = 0
 
 def netejar_valor(val):
-    if val is None or str(val).strip().lower() in ("null", "none", ""):
+    if val is None or str(val).strip().casefold() in (
+        "null", "none", "", "n/d", "sense data", "sense hora", "sense ubicació"
+    ):
         return None
     return str(val).strip()
 
@@ -520,6 +523,7 @@ if st.session_state.seccio_activa == "entrada":
                 with st.spinner(f"Analitzant {idx + 1}/{len(clips_camera)}: `{clip.name}`..."):
                     try:
                         data_fitxer, hora_fitxer = extreure_data_hora_clip(clip.name)
+                        ubicacio_fitxer = extreure_ubicacio_clip(clip.name)
                         sensor_etiqueta = f"{tipus_sensor} ({'IA' if mode_online else 'Edge Offline'})"
 
                         if mode_cascada:
@@ -546,15 +550,24 @@ if st.session_state.seccio_activa == "entrada":
                                 st.session_state.soroll_descartat += 1
                                 continue
 
+                            lat_deteccio, lon_deteccio = lat, lon
                             if not netejar_valor(det.get("data")) and data_fitxer:
                                 det["data"] = data_fitxer
                             if not netejar_valor(det.get("hora")) and hora_fitxer:
                                 det["hora"] = hora_fitxer
+                            if not netejar_valor(det.get("ubicacio")) and ubicacio_fitxer:
+                                det["ubicacio"] = ubicacio_fitxer
+                                lat_deteccio, lon_deteccio = geolocalitzar_ubicacio(
+                                    ubicacio_fitxer,
+                                    lat,
+                                    lon,
+                                    mode_online=mode_online
+                                )
 
                             fila = enriquir_i_desar(
                                 det,
-                                lat,
-                                lon,
+                                lat_deteccio,
+                                lon_deteccio,
                                 nom_estacio,
                                 data_fitxer,
                                 hora_fitxer,
@@ -1134,6 +1147,78 @@ elif st.session_state.seccio_activa == "analisi":
                     st.dataframe(df_pred, hide_index=True, use_container_width=True)
 
         with sub_tab3:
+            st.markdown("#### Revisió de captures")
+            st.caption("Selecciona una fila per obrir la captura, consultar-ne les metadades i registrar la validació experta.")
+            columnes_revisio = [
+                col for col in (
+                    "validacio", "data_utc", "hora_utc", "estacio", "especie",
+                    "nom_cientific", "confianca_ia", "sensor"
+                ) if col in df_filtrat.columns
+            ]
+            df_revisio = df_filtrat[columnes_revisio].reset_index(drop=True)
+            seleccio = st.dataframe(
+                df_revisio,
+                hide_index=True,
+                use_container_width=True,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="seleccio_registre_validacio"
+            )
+            files_seleccionades = seleccio.selection.rows
+            if files_seleccionades:
+                posicio = files_seleccionades[0]
+                fila_seleccionada = df_filtrat.iloc[posicio]
+                with st.container(border=True):
+                    c_captura, c_metadades = st.columns([1, 2])
+                    fotograma = fila_seleccionada.get("fotograma")
+                    if isinstance(fotograma, str) and fotograma:
+                        c_captura.image(fotograma, caption="Captura anonimitzada", width=320)
+                    else:
+                        c_captura.info("Aquest registre no té cap fotograma disponible.")
+                    c_metadades.markdown(f"**{fila_seleccionada.get('especie', 'Espècie no indicada')}**")
+                    c_metadades.write(f"*Nom científic:* {fila_seleccionada.get('nom_cientific', 'N/D')}")
+                    c_metadades.write(
+                        f"*Data i hora UTC:* {fila_seleccionada.get('data_utc', 'N/D')} "
+                        f"{fila_seleccionada.get('hora_utc', '')}"
+                    )
+                    c_metadades.write(f"*Lloc:* {fila_seleccionada.get('estacio', 'N/D')}")
+                    c_metadades.write(
+                        f"*Coordenades:* {fila_seleccionada.get('lat', 'N/D')}, "
+                        f"{fila_seleccionada.get('lon', 'N/D')}"
+                    )
+                    c_metadades.write(f"*Confiança IA:* {fila_seleccionada.get('confianca_ia', 'N/D')}")
+                    c_metadades.write(f"*Notes:* {fila_seleccionada.get('notes', '—')}")
+
+                    with st.expander("Totes les metadades del registre"):
+                        st.dataframe(
+                            pd.DataFrame([fila_seleccionada.drop(labels=["fotograma"], errors="ignore")]),
+                            hide_index=True,
+                            use_container_width=True
+                        )
+
+                    opcions_validacio = ["⏳ Pendent", "✅ Validat", "✏️ Corregit", "❌ Descartat"]
+                    validacio_actual = str(fila_seleccionada.get("validacio", "⏳ Pendent"))
+                    index_validacio = opcions_validacio.index(validacio_actual) if validacio_actual in opcions_validacio else 0
+                    validacio_nova = st.selectbox(
+                        "Valoració experta",
+                        options=opcions_validacio,
+                        index=index_validacio,
+                        key=f"validacio_detall_{df_filtrat.index[posicio]}"
+                    )
+                    if st.button("Desar validació d'aquesta captura", key="desar_validacio_registre"):
+                        df_g.loc[df_filtrat.index[posicio], "validacio"] = validacio_nova
+                        compartits = df_g[df_g["visibilitat"].astype(str).str.startswith("🌐")]
+                        privats = df_g[df_g["visibilitat"].astype(str).str.startswith("🔒")]
+                        st.session_state.registres_privats = privats[COLUMNES].copy()
+                        desar_dades_globals(
+                            compartits[COLUMNES],
+                            RUTA_LOCAL,
+                            COLUMNES,
+                            mode_online=mode_online,
+                            sobreescriure=True
+                        )
+                        st.rerun()
+
             col_ux1, col_ux2 = st.columns([2, 1])
             with col_ux1:
                 perfil_vista = st.selectbox(

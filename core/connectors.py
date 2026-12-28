@@ -543,8 +543,8 @@ def identificar_especie_ia(bytes_arxiu, mime_type, nom_arxiu="", mode_online=Tru
        - "benestar_animal": "😌 Conducta natural / Relaxat | 👀 Alerta / Vigilància | 😰 Estrès / Fugida (pertorbació) | ⚠️ Desorientació / Conducta anòmala",
 
     4. EXTRACCIÓ FLEXIBLE DE METADADES (OCR + NOM D'ARXIU - SENSE INVENTAR):
-       - DATA I HORA: Llegeix "YYYY-MM-DD" i "HH:MM". Si no n'hi ha, posa null.
-       - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS. Si no n'hi ha, posa null.
+       - DATA I HORA: Llegeix "YYYY-MM-DD" i "HH:MM" del text sobreimprès als fotogrames o del nom d'arxiu. Si no n'hi ha, posa null.
+       - UBICACIÓ / CÀMERA: Llegeix el nom de lloc, reserva o coordenades GPS del nom d'arxiu o del vídeo. Si no n'hi ha, posa null.
        - FRANJA LUMÍNICA: "☀️ Dia", "🌑 Nit (infrarojos)", "🌅 Crepuscle", "🌡️ Tèrmica" o "📡 Bioacústica / Telemetria / eDNA".
 
     Respon EXCLUSIVAMENT amb una LLISTA JSON vàlida amb aquestes claus exactes:
@@ -845,6 +845,24 @@ def extreure_data_hora_clip(nom_arxiu):
         any_c, mes, dia, hora, minut = patro.groups()
         return f"{any_c}-{mes}-{dia}", f"{hora}:{minut}"
     return None, None
+
+def extreure_ubicacio_clip(nom_arxiu):
+    nom_base = os.path.splitext(os.path.basename(str(nom_arxiu)))[0]
+    llocs = {
+        "collserola": "Collserola",
+        "serralada de marina": "Serralada de Marina",
+        "montseny": "Montseny",
+        "cadiretes": "Cadiretes",
+        "aiguamolls": "Aiguamolls de l'Empordà",
+        "delta de l'ebre": "Delta de l'Ebre",
+        "garraf": "Garraf",
+        "montserrat": "Montserrat",
+    }
+    nom_normalitzat = re.sub(r"[_-]+", " ", nom_base).casefold()
+    for lloc, nom_estandard in llocs.items():
+        if lloc in nom_normalitzat:
+            return nom_estandard
+    return None
 
 def fusionar_deteccions_consecutives(deteccions):
     """Agrupa aparicions de la mateixa espècie en fragments consecutius (Event Grouping)."""
