@@ -148,7 +148,8 @@ def deduir_franja_llum(hora_str):
 def obtenir_paquet_ambiental_complet(lat, lon, data_str, hora_str="12:00", cache_meteo=None):
     if cache_meteo is None:
         cache_meteo = {}
-    clau = f"{round(float(lat), 2)}_{round(float(lon), 2)}_{str(data_str)[:10]}"
+    hora_normalitzada = str(hora_str).strip()
+    clau = f"{round(float(lat), 2)}_{round(float(lon), 2)}_{str(data_str)[:10]}_{hora_normalitzada}"
     if clau in cache_meteo:
         return cache_meteo[clau]
 
@@ -406,7 +407,7 @@ def completar_dades_ambientals_pendents(df, max_consultes=150):
         except Exception:
             continue
 
-        clau = f"{round(lat_v, 2)}_{round(lon_v, 2)}_{data_v}"
+        clau = f"{round(lat_v, 2)}_{round(lon_v, 2)}_{data_v}_{hora_v}"
         if clau not in cache_meteo and consultes_fetes >= max_consultes:
             continue
         if clau not in cache_meteo:

@@ -2,7 +2,13 @@ import unittest
 
 import pandas as pd
 
-from scripts.sincronitzar_catalunya import normalitzar_moment_utc, normalitzar_registres_externs
+from unittest.mock import patch
+
+from scripts.sincronitzar_catalunya import (
+    normalitzar_moment_utc,
+    normalitzar_registres_externs,
+    obtenir_paquet_ambiental_complet,
+)
 
 
 class NormalitzacioDadesExternesTests(unittest.TestCase):
@@ -68,6 +74,21 @@ class NormalitzacioDadesExternesTests(unittest.TestCase):
         self.assertEqual(conservat["hora_utc"], "09:24")
         self.assertEqual(conservat["estat_ecologic"], "✅ Autòctona (iNaturalist)")
         self.assertEqual(conservat["qualitat_prova"], "iNaturalist · grau Research")
+
+    @patch("scripts.sincronitzar_catalunya.requests.get")
+    def test_cache_meteo_separa_hores_delmateix_dia(self, mock_get):
+        mock_get.return_value.json.return_value = {}
+        cache = {}
+
+        obtenir_paquet_ambiental_complet(
+            41.3874, 2.1686, "2026-12-16", "09:00", cache_meteo=cache
+        )
+        obtenir_paquet_ambiental_complet(
+            41.3874, 2.1686, "2026-12-16", "10:00", cache_meteo=cache
+        )
+
+        self.assertIn("41.39_2.17_2026-12-16_09:00", cache)
+        self.assertIn("41.39_2.17_2026-12-16_10:00", cache)
 
 
 if __name__ == "__main__":
