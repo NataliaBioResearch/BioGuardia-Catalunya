@@ -1,6 +1,5 @@
 import io
 import os
-import math
 import base64
 import pandas as pd
 import numpy as np
@@ -8,6 +7,7 @@ import pydeck as pdk
 import streamlit as st
 from datetime import datetime
 from streamlit_geolocation import streamlit_geolocation
+from core.analysis import calcular_indicadors_resum, filtrar_periode
 from core.connectors import (
     extreure_data_hora_clip,
     convertir_local_a_utc,
@@ -752,6 +752,11 @@ elif st.session_state.seccio_activa == "analisi":
 
         data_inici = c_gen2.date_input("Des de", value=data_min_def, min_value=data_min_def, max_value=data_max_def, format="DD/MM/YYYY")
         data_fi = c_gen3.date_input("Fins a", value=data_max_def, min_value=data_min_def, max_value=data_max_def, format="DD/MM/YYYY")
+        incloure_sense_data = st.checkbox(
+            "Incloure registres sense data",
+            value=False,
+            help="Per defecte, els registres sense data queden fora de les anàlisis delimitades per període.",
+        )
 
         df_filtrat = df_g.copy()
         if filtre_origen == "Només les meves dades locals (Sessió/Camp)" and "origen_registre" in df_filtrat.columns:
@@ -759,9 +764,12 @@ elif st.session_state.seccio_activa == "analisi":
         elif filtre_origen == "Només Base Pública (Xarxa iNaturalist)" and "origen_registre" in df_filtrat.columns:
             df_filtrat = df_filtrat[df_filtrat["origen_registre"].astype(str).str.contains("Compartit", na=False)]
 
-        d_ini_str, d_fi_str = str(data_inici), str(data_fi)
-        mask_data = (df_filtrat["data_utc"] == "Sense data") | ((df_filtrat["data_utc"] >= d_ini_str) & (df_filtrat["data_utc"] <= d_fi_str))
-        df_filtrat = df_filtrat[mask_data]
+        df_filtrat = filtrar_periode(
+            df_filtrat,
+            data_inici,
+            data_fi,
+            incloure_sense_data=incloure_sense_data,
+        )
         df_filtrat = df_filtrat.loc[:, ~df_filtrat.columns.duplicated()]
 
         def calcular_pes_variable(df_in, col_nom, target="especie"):
@@ -954,22 +962,18 @@ elif st.session_state.seccio_activa == "analisi":
         n_solitari = df_filtrat["agrupacio"].astype(str).str.contains("Solitari", case=False, na=False).sum()
         pct_solitari = round((n_solitari / total_reg * 100), 1) if total_reg > 0 else 0.0
 
-        n_cries = df_filtrat["edat_sexe"].astype(str).str.contains("Cria|Immadur", case=False, na=False).sum()
-        taxa_naixements = round((n_cries / total_reg * 100), 1) if total_reg > 0 else 0.0
-
-        freqs = df_filtrat["nom_cientific"].value_counts()
-        shannon_h = 0.0
-        if total_reg > 0:
-            for c in freqs:
-                p = c / total_reg
-                shannon_h -= p * math.log(p)
+        indicadors = calcular_indicadors_resum(df_filtrat)
+        n_cries = indicadors["deteccions_juvenils"]
+        pct_deteccions_juvenils = indicadors["proporcio_juvenils"]
+        shannon_h = indicadors["shannon"]
 
         temp_numerica = pd.to_numeric(df_filtrat["temp_c"], errors="coerce")
         temp_mitjana = f"{round(temp_numerica.mean(), 1)} °C" if not temp_numerica.dropna().empty else "N/D"
 
-        dates_valides = pd.to_datetime(df_filtrat["data_utc"], errors="coerce").dropna()
-        dies_actius = max(1, (dates_valides.max() - dates_valides.min()).days + 1) if not dates_valides.empty else 1
-        rai_100 = round((total_reg / dies_actius) * 100, 1) if total_reg > 0 else 0.0
+        dies_calendari = indicadors["dies_calendari"]
+        registres_per_100_dies = indicadors["registres_per_100_dies"]
+        valor_per_100_dies = f"{registres_per_100_dies:.1f}" if registres_per_100_dies is not None else "N/D"
+        valor_shannon = f"{shannon_h:.2f}" if shannon_h is not None else "N/D"
 
         # Variables resum derivades del filtratge dinàmic (eviten NameError a les sub-pestanyes i al dossier)
         estacions_actives = df_filtrat["estacio"].dropna().unique().tolist() if "estacio" in df_filtrat.columns else []
@@ -977,9 +981,17 @@ elif st.session_state.seccio_activa == "analisi":
         perfil_seleccio = filtre_origen
 
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Captures / Espècies", f"{total_reg} / {df_filtrat['nom_cientific'].nunique()}")
-        m2.metric("Índex RAI (100 dies)", f"{rai_100}", help=f"Calculat sobre {dies_actius} dies actius")
-        m3.metric("Shannon (H') / Cries", f"{shannon_h:.2f} / {taxa_naixements}%")
+        m1.metric("Registres / tàxons identificats", f"{total_reg} / {indicadors['taxons_identificats']}")
+        m2.metric(
+            "Registres datats / 100 dies",
+            valor_per_100_dies,
+            help="Compta registres per dies de calendari entre la primera i l'última observació datada. No corregeix l'esforç de mostreig i no és un RAI per dies-càmera.",
+        )
+        m3.metric(
+            "Shannon (H') / cites juvenils",
+            f"{valor_shannon} / {pct_deteccions_juvenils}%",
+            help="H' es calcula amb la freqüència de registres per tàxon identificat. El percentatge juvenil és la proporció de cites marcades com a cria o immadur, no una taxa de natalitat.",
+        )
         m4.metric("Temp. mitjana (UTC)", temp_mitjana)
 
         # 3. RESUM COMPACTE D'ALERTES (1 sola línia, sense desbordar la interfície)
@@ -1061,7 +1073,7 @@ elif st.session_state.seccio_activa == "analisi":
                 f"* **Espècies que apareixen de nou:** {noves_txt}\n"
                 f"* **Espècies que deixen d'aparèixer:** {desap_txt}\n"
                 f"* **Alertes de migradores fora de temporada:** {len(migradores_fora)} registre(s)\n"
-                f"* **Taxa de reproducció / naixements:** {taxa_naixements}% ({n_cries} cites amb cries/immadurs)"
+                f"* **Cites amb cries o immadurs:** {pct_deteccions_juvenils}% ({n_cries} registres)"
             )
 
             st.divider()
@@ -1247,10 +1259,10 @@ elif st.session_state.seccio_activa == "analisi":
                 <h1>🌿 Dossier Científic BioGuardia Catalunya</h1>
                 <p><b>Àmbit:</b> {filtre_estacio} | <b>Perfil:</b> {perfil_seleccio} | <b>Data generació (UTC):</b> {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}Z</p>
                 <ul>
-                    <li><b>Total captures:</b> {total_reg} ({df_filtrat['nom_cientific'].nunique()} espècies úniques)</li>
-                    <li><b>Índex RAI (per 100 dies):</b> {rai_100} ({dies_actius} dies actius)</li>
-                    <li><b>Índex de diversitat de Shannon (H'):</b> {shannon_h:.2f}</li>
-                    <li><b>Taxa de reproducció (cries):</b> {taxa_naixements}%</li>
+                    <li><b>Total registres:</b> {total_reg} ({indicadors['taxons_identificats']} tàxons identificats)</li>
+                    <li><b>Registres datats per 100 dies de calendari:</b> {valor_per_100_dies} ({indicadors['registres_datats']} registres en {dies_calendari if dies_calendari is not None else 'N/D'} dies; sense correcció per esforç)</li>
+                    <li><b>Índex de diversitat de Shannon (H'):</b> {valor_shannon}</li>
+                    <li><b>Registres amb cries o immadurs:</b> {pct_deteccions_juvenils}% ({n_cries} registres; no és una taxa de natalitat)</li>
                     <li><b>Temperatura mitjana registrada:</b> {temp_mitjana}</li>
                 </ul>
                 <h2>Registre Detallat de Cites (UTC)</h2>
